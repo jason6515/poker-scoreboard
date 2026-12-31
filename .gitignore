@@ -1,0 +1,5 @@
+# 本地验证脚本、截图与工作区缓存，不入库
+.check/
+.screenshots/
+.trae-html-share-packages/
+.workbuddy/

@@ -1,0 +1,3548 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>德州扑克计分大屏 · POKER TOURNAMENT</title>
+<!-- PWA / 手机独立全屏：在手机上添加到主屏幕后，可脱离浏览器地址栏，真正"跳出浏览器" -->
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="扑克计分大屏" />
+<meta name="theme-color" content="#050506" />
+<link rel="manifest" href='data:application/manifest+json,{"name":"德州扑克计分大屏","short_name":"扑克计分","display":"fullscreen","orientation":"landscape","start_url":".","background_color":"%23050506","theme_color":"%23050506"}' />
+<style>
+  :root{
+    --ink:#050506;
+    --felt:#101115;
+    --felt-2:#181a20;
+    --gold:#f1f2f5;
+    --gold-l:#ffffff;
+    --gold-d:#6f7279;
+    --champ:#e9e9ee;
+    --cyan:#dcdfe6;
+    --green:#ffffff;
+    --violet:#d3d5dd;
+    --red:#ff6b74;
+    --txt:#f5f5f7;
+    --dim:#a7aab3;
+    --faint:#61646d;
+    --tagc:#dfe2e9;              /* 赛事标签色：设置里可单独自定义（不随主题变） */
+    --line:rgba(255,255,255,.14);
+    --line-2:rgba(255,255,255,.1);
+    --bg-gl1:rgba(255,255,255,.07);--bg-gl2:rgba(220,224,233,.05);--bg-gl3:rgba(255,255,255,.05);
+    --bg-g1:#0b0c10;--bg-g2:#09090c;--bg-g3:#060607;--bg-g4:#050507;
+    --felt-a:rgba(13,44,33,.74);--felt-b:rgba(4,12,9,.92);
+    --felt-glow:rgba(123,224,202,.028);
+    --panel-line:rgba(230,200,132,.5);
+    --logo-a:#173e2e;--logo-b:#071a12;--logo-glow:rgba(123,224,202,.18);
+    --c-a:rgba(230,200,132,.10);--c-b:rgba(123,224,202,.11);
+    --c-c:rgba(12,40,30,.7);--c-d:rgba(3,9,7,.92);
+    --c-border:rgba(230,200,132,.3);
+    --c-glow1:rgba(255,246,216,.09);--c-glow2:rgba(40,98,70,.38);
+    --zh:#dde5f2;--strong:#ffffff;--kv:#a2aec6;
+    --num:"Microsoft YaHei","微软雅黑","PingFang SC","Segoe UI",sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    font-family:"Microsoft YaHei","微软雅黑","PingFang SC","Segoe UI",sans-serif;
+    background:
+      radial-gradient(1500px 820px at 50% -20%, var(--bg-gl1), transparent 62%),
+      radial-gradient(1200px 820px at 4% 112%, var(--bg-gl2), transparent 56%),
+      radial-gradient(1200px 820px at 100% 108%, var(--bg-gl3), transparent 56%),
+      linear-gradient(180deg,var(--bg-g1) 0%, var(--bg-g2) 44%, var(--bg-g3) 74%, var(--bg-g4) 100%);
+    color:var(--txt);
+    overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+    }
+  @media (hover:hover) and (pointer:fine){
+    body{cursor:none;}
+    body.show-cursor{cursor:default;}
+  }
+  body::after{
+    content:"";position:fixed;inset:0;z-index:2;pointer-events:none;opacity:.05;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+    mix-blend-mode:overlay;
+  }
+  body::before{
+    content:"";position:fixed;left:50%;top:-32vh;transform:translateX(-50%);
+    width:120vw;height:64vh;z-index:0;pointer-events:none;
+    background:radial-gradient(ellipse at center, color-mix(in srgb,var(--gold) 10%, transparent), transparent 66%);
+    filter:blur(24px);
+    animation:ambientBreath 9s ease-in-out infinite;
+  }
+  @keyframes ambientBreath{0%,100%{opacity:.65}50%{opacity:1}}
+
+  /* 1920×1080 设计画布：所有设备只做「同比例缩放」，不改任何内部尺寸 */
+  /* 不用 inset 简写（老版微信 X5 / 老 Safari 不认，容器会塌成 0 尺寸 → 整屏白） */
+  #vp{position:fixed;left:0;top:0;right:0;bottom:0;width:100%;height:100%;
+    z-index:3;display:grid;place-items:center;overflow:hidden;}
+  /* 模式 A（默认）：zoom 缩放，由 #vp 的 grid 居中 */
+  #stage{position:relative;width:1920px;height:1080px;transform-origin:center center;}
+  /* 模式 B（兼容兜底）：transform 缩放 + 绝对定位 translate 居中，任何浏览器都不会白屏 */
+  body.scale-tf #stage{position:absolute;left:50%;top:50%;}
+  .app{position:absolute;left:0;top:0;width:1920px;height:1080px;
+    display:flex;flex-direction:column;
+    padding:16.2px 24.96px 16.2px;}
+
+  /* ================= Header ================= */
+  .topbar{
+    flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:24px;
+    padding-bottom:11.88px;margin-bottom:15.12px;position:relative;
+  }
+  .topbar::after{
+    content:"";position:absolute;left:0;right:0;bottom:0;height:1px;
+    background:linear-gradient(90deg,color-mix(in srgb,var(--gold) 50%, transparent),color-mix(in srgb,var(--gold) 14%, transparent) 32%,rgba(255,255,255,.05) 70%,transparent);
+  }
+  .brand{display:flex;align-items:center;gap:14px;min-width:0;}
+  .logo{
+    width:50px;height:50px;flex:0 0 auto;
+    border-radius:50%;display:grid;place-items:center;position:relative;
+    border:2px solid color-mix(in srgb,var(--gold) 85%, transparent);
+    background:
+      radial-gradient(circle at 50% 40%, var(--logo-a), var(--logo-b) 74%);
+    box-shadow:0 0 0 2px rgba(4,10,8,.9), 0 0 0 3px color-mix(in srgb,var(--gold) 34%, transparent),
+      0 8px 22px rgba(0,0,0,.5), inset 0 0 14px var(--logo-glow);
+  }
+  .logo i{font-style:normal;font-size:26px;line-height:1;
+    background:linear-gradient(180deg,#fff4cf,var(--gold));
+    -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 1px 1px rgba(0,0,0,.3));}
+  .brand-txt{min-width:0;}
+  .brand h1{
+    font-size:27px;font-weight:800;letter-spacing:.05em;line-height:1.1;
+    background:linear-gradient(92deg,#ffffff,var(--gold-l) 62%,var(--gold));
+    -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .brand .sub{font-size:12.5px;color:var(--faint);letter-spacing:.3em;
+    margin-top:5px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .clock{text-align:right;flex:0 0 auto;}
+  .clock .time{font-family:var(--num);font-size:30px;font-weight:600;letter-spacing:.08em;
+    font-variant-numeric:tabular-nums;color:var(--gold-l);line-height:1;}
+  .clock .date{font-size:12.5px;color:var(--faint);letter-spacing:.24em;margin-top:6px;}
+
+  /* ================= Grid ================= */
+  .grid{
+    flex:1;min-height:0;display:grid;
+    grid-template-columns:336px minmax(0,1fr) 336px;
+    gap:18px;
+  }
+
+  .panel{
+    position:relative;min-height:0;display:flex;flex-direction:column;
+    border-radius:15px;padding:14.04px 17px;
+    background:linear-gradient(168deg,var(--felt-a),var(--felt-b) 62%);
+    border:1px solid var(--line);
+    box-shadow:0 26px 60px -24px rgba(0,0,0,.92), 0 0 0 1px rgba(255,255,255,.015),
+      inset 0 1px 0 rgba(255,255,255,.06), inset 0 0 42px var(--felt-glow);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  }
+  .panel::before{
+    content:"";position:absolute;left:14%;right:14%;top:0;height:1px;
+    background:linear-gradient(90deg,transparent,var(--panel-line),transparent);
+  }
+
+  .ptitle{display:flex;align-items:center;gap:8px;margin-bottom:12.96px;flex:0 0 auto;}
+  .ptitle .dot{width:5px;height:5px;border-radius:50%;background:var(--gold);
+    box-shadow:0 0 10px color-mix(in srgb,var(--gold) 90%, transparent);flex:0 0 auto;}
+  .ptitle .zh{font-size:15px;letter-spacing:.18em;color:var(--zh);font-weight:700;}
+  .ptitle .en{font-size:11px;letter-spacing:.22em;color:var(--faint);text-transform:uppercase;}
+  .ptitle .bar{flex:1;height:1px;background:linear-gradient(90deg,rgba(255,255,255,.12),transparent);}
+
+  /* ================= Left ================= */
+  .tour-name{font-size:var(--namesz, 22px);font-weight:800;letter-spacing:.02em;line-height:1.25;
+    color:var(--strong);margin-bottom:6px;}
+  .tour-tags{display:flex;flex-wrap:wrap;gap:6px 8px;}
+  .tour-tag{display:inline-block;align-self:flex-start;font-size:var(--tagsz, 13px);letter-spacing:.15em;
+    color:var(--tagc);border:1px solid color-mix(in srgb,var(--tagc) 34%, transparent);padding:5px 11px;border-radius:5px;
+    background:color-mix(in srgb,var(--tagc) 8%, transparent);margin-bottom:14px;text-transform:uppercase;white-space:nowrap;}
+
+  /* ---- 左侧信息：单行列表 —— 标签做次级灰，数值才是主角 ---- */
+  .rows{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;margin-top:6px;}
+  .row{
+    position:relative;flex:1 1 0;min-height:0;display:flex;align-items:center;gap:10px;
+    border-bottom:1px solid rgba(255,255,255,.07);
+  }
+  .row:last-child{border-bottom:none;}
+  .row .k{flex:0 0 auto;font-size:17px;letter-spacing:.04em;
+    color:#a2acbe;font-weight:700;white-space:nowrap;}
+  .row .k em{font-style:normal;font-size:.7em;color:rgba(255,255,255,.32);letter-spacing:.09em;margin-left:5px;
+    text-transform:uppercase;font-weight:600;}
+  .row .v{flex:1 1 auto;min-width:0;text-align:right;font-family:var(--num);
+    font-size:36px;font-weight:800;line-height:1;color:#f6f8ff;
+    font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:0;
+    text-shadow:0 1px 3px rgba(0,0,0,.45);}
+  .row .v small{font-family:inherit;font-size:.44em;color:#98a2b4;font-weight:700;margin-left:3px;letter-spacing:.02em;}
+  /* 主行（参赛人数）：金色竖条 + 最大字号，一眼看到当前规模 */
+  .row.hero{flex:1.35 1 0;padding-left:14px;
+    border-bottom:1px solid color-mix(in srgb,var(--gold) 30%, transparent);}
+  .row.hero::before{content:'';position:absolute;left:0;top:20%;bottom:20%;width:3px;border-radius:2px;
+    background:linear-gradient(180deg,var(--gold),color-mix(in srgb,var(--gold) 12%, transparent));}
+  .row.hero .k{color:var(--gold);letter-spacing:.1em;}
+  .row.hero .v{font-size:60px;color:#fff;
+    text-shadow:0 0 34px color-mix(in srgb,var(--gold) 45%, transparent), 0 2px 8px rgba(0,0,0,.55);}
+  .row.hero .v small{color:color-mix(in srgb,var(--gold) 80%, transparent);font-size:.3em;}
+  /* 派生数据（总/平均/初始筹码）只读：字号与行高都收一档，和可操作行拉开节奏 */
+  .row.sub{flex:.82 1 0;}
+  .row.sub .k{color:#8e98aa;}
+  .row.sub .v{font-size:30px;color:#d3dae7;}
+
+  /* 加减按钮只在「显示光标」模式出现（投屏时鼠标隐藏即自动收起） */
+  .stepper{display:none;}
+  body.show-cursor .row .k{order:0;flex:0 0 auto;margin-right:auto;}
+  body.show-cursor .row .v{order:2;flex:0 1 auto;text-align:right;}
+  body.show-cursor .row .stepper{
+    display:inline-flex;order:1;position:static;transform:none;
+    width:auto;margin:0;justify-content:flex-start;gap:5px;
+    opacity:1;pointer-events:auto;}
+  .stp-btn{
+    width:36px;height:36px;flex:0 0 auto;border-radius:10px;cursor:pointer;
+    border:1px solid color-mix(in srgb,var(--gold) 48%, transparent);
+    background:color-mix(in srgb,var(--gold) 12%, transparent);color:var(--gold-l);
+    font-size:22px;line-height:1;display:grid;place-items:center;font-family:inherit;transition:.15s;padding:0;
+  }
+  .stp-btn:hover{background:color-mix(in srgb,var(--gold) 26%, transparent);border-color:var(--gold);}
+  .stp-btn:active{transform:scale(.9);}
+
+  /* 奖励圈：一张贴底的淡卡片，把列表尾部收住 */
+  .meter{flex:0 0 auto;margin-top:auto;padding:15px 16px 16px;border-radius:13px;
+    background:linear-gradient(160deg,rgba(255,255,255,.055),rgba(255,255,255,.012));
+    border:1px solid rgba(255,255,255,.075);}
+  .m-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:9px;}
+  .m-head .t{font-size:15px;letter-spacing:.1em;color:#b8c3d8;font-weight:700;}
+  .m-head .t em{font-style:normal;color:var(--faint);font-size:.84em;letter-spacing:.16em;margin-left:5px;}
+  .m-head .n{font-family:var(--num);font-size:22px;color:var(--gold);letter-spacing:.02em;
+    font-variant-numeric:tabular-nums;font-weight:700;}
+  .m-track{height:11px;border-radius:6px;background:rgba(255,255,255,.085);overflow:hidden;}
+  .m-track i{display:block;height:100%;width:0;border-radius:6px;
+    background:linear-gradient(90deg,rgba(123,224,202,.65),#f4e2ad);
+    box-shadow:0 0 12px rgba(123,224,202,.5);transition:width .7s cubic-bezier(.4,0,.2,1);}
+  .m-foot{display:flex;justify-content:space-between;margin-top:9px;font-size:14px;
+    color:var(--dim);letter-spacing:.03em;}
+  .m-foot b{color:#d5deee;font-weight:700;}
+
+  /* ================= Center ================= */
+  .center{
+    align-items:stretch;text-align:center;overflow:hidden;justify-content:flex-start;
+    border-color:var(--c-border);
+    background:
+      radial-gradient(120% 95% at 50% 0%, var(--c-a), transparent 58%),
+      radial-gradient(85% 62% at 50% 48%, var(--c-b), transparent 72%),
+      linear-gradient(168deg,var(--c-c),var(--c-d) 66%);
+    box-shadow:0 30px 70px -26px rgba(0,0,0,.96), inset 0 1px 0 rgba(255,255,255,.07),
+      0 0 0 1px rgba(230,200,132,.07), 0 0 92px -28px rgba(123,224,202,.32);
+  }
+  .center::after{
+    content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
+    background:
+      radial-gradient(40% 26% at 50% 46%, var(--c-glow1), transparent 72%),
+      radial-gradient(74% 56% at 50% 46%, var(--c-glow2), transparent 80%);
+    filter:blur(1px);
+  }
+  .c-inner{position:relative;z-index:1;padding:19.44px 26.88px 17.28px;}
+  .corner{position:absolute;width:18px;height:18px;pointer-events:none;opacity:.45;}
+  .corner.tl{top:9px;left:9px;border-top:1px solid var(--gold);border-left:1px solid var(--gold);border-top-left-radius:6px;}
+  .corner.tr{top:9px;right:9px;border-top:1px solid var(--gold);border-right:1px solid var(--gold);border-top-right-radius:6px;}
+  .corner.bl{bottom:9px;left:9px;border-bottom:1px solid var(--gold);border-left:1px solid var(--gold);border-bottom-left-radius:6px;}
+  .corner.br{bottom:9px;right:9px;border-bottom:1px solid var(--gold);border-right:1px solid var(--gold);border-bottom-right-radius:6px;}
+
+  .alert-ribbon{
+    position:absolute;left:0;right:0;top:0;z-index:6;height:32px;
+    display:flex;align-items:center;justify-content:center;gap:9px;
+    background:linear-gradient(90deg,rgba(217,184,114,.92),rgba(247,229,184,.97) 50%,rgba(217,184,114,.92));
+    color:#241a05;font-size:11.5px;font-weight:800;letter-spacing:.24em;text-indent:.24em;
+    transform:translateY(-100%);transition:transform .45s cubic-bezier(.3,1.2,.4,1);
+    box-shadow:0 8px 26px rgba(0,0,0,.45);
+  }
+  .alert-ribbon.show{transform:translateY(0);}
+  .alert-ribbon i{width:6px;height:6px;border-radius:50%;background:#241a05;animation:blip 1s infinite;}
+  @keyframes blip{50%{opacity:.25;transform:scale(.7)}}
+
+  .c-inner{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:11.88px;}
+
+  /* 当前级别：居中在大小盲上方 */
+  .c-lv{display:inline-flex;align-items:center;gap:13px;flex:0 0 auto;
+    padding:7.6px 30px;border-radius:999px;
+    border:1px solid rgba(217,184,114,.3);background:linear-gradient(100deg,rgba(217,184,114,.13),rgba(217,184,114,.03));
+    box-shadow:0 0 24px -10px rgba(217,184,114,.7), inset 0 1px 0 rgba(255,255,255,.08);}
+  .c-lv .k{font-size:15px;letter-spacing:.3em;text-indent:.3em;color:rgba(217,184,114,.85);font-weight:700;}
+  .c-lv .n{font-family:var(--num);font-size:68px;font-weight:700;line-height:1;
+    color:var(--gold-l);font-variant-numeric:tabular-nums;letter-spacing:.02em;}
+  .c-lv .t{font-family:var(--num);font-size:14px;color:var(--dim);letter-spacing:.1em;font-weight:600;}
+
+  /* 盲注数字：固定带高，避免换级时上下跳动 */
+  .blind-band{width:100%;flex:0 0 auto;height:248.4px;
+    display:flex;align-items:center;justify-content:center;}
+  .blinds{--bn:120px;display:flex;align-items:center;justify-content:center;
+    font-size:var(--bn);line-height:1;transition:font-size .42s cubic-bezier(.4,0,.2,1);}
+  .b-col{display:flex;flex-direction:column;align-items:center;}
+  .b-num{font-family:var(--num);font-weight:700;font-size:1em;line-height:1;display:block;white-space:nowrap;
+    font-variant-numeric:tabular-nums;letter-spacing:-.015em;}
+  .b-num.sb{background-image:linear-gradient(180deg,#ffffff,#c9ffee 52%,#5fd4b0 88%,#2f9a7d);
+    -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 0 30px rgba(123,224,202,.32));}
+  .b-num.bb{background-image:linear-gradient(180deg,#fffdf6,#ffeebc 52%,#e8bd66 86%,#b98a34);
+    background-size:100% 200%;background-position:50% 100%;
+    -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 0 30px rgba(230,200,132,.34));
+    animation:bbSheen 6s ease-in-out infinite;}
+  @keyframes bbSheen{50%{background-position:50% 0%}}
+  .b-div{font-family:var(--num);font-size:.4em;font-weight:300;color:rgba(255,255,255,.2);line-height:1;margin:0 .2em;transform:translateY(-.1em);}
+  .b-cap{font-size:29.76px;font-weight:800;letter-spacing:.24em;text-indent:.24em;
+    margin-top:.32em;line-height:1;font-family:var(--num);}
+  .b-cap.sb{color:rgba(123,224,202,.94);text-shadow:0 0 18px rgba(123,224,202,.36);}
+  .b-cap.bb{color:rgba(240,213,140,.96);text-shadow:0 0 18px rgba(230,200,132,.36);}
+
+  .ante-row{display:inline-flex;align-items:baseline;gap:14px;flex:0 0 auto;
+    padding:5.94px 24.96px;border-radius:8px;
+    border:1px solid rgba(123,224,202,.34);
+    background:linear-gradient(120deg,rgba(123,224,202,.14),rgba(123,224,202,.045));}
+  .ante-row .ante-k{font-size:23px;letter-spacing:.2em;text-indent:.2em;font-weight:800;
+    color:rgba(175,236,222,.94);font-family:var(--num);}
+  .ante-row .ante-v{font-family:var(--num);font-size:40px;font-weight:700;line-height:1;
+    color:#e6f7ef;font-variant-numeric:tabular-nums;letter-spacing:.01em;
+    text-shadow:0 0 26px rgba(123,224,202,.5);}
+
+  .tblock{width:100%;flex:0 0 auto;display:flex;flex-direction:column;align-items:center;}
+  .t-label{font-size:14px;letter-spacing:.24em;text-indent:.24em;color:var(--dim);
+    text-transform:uppercase;margin-bottom:5.4px;font-weight:700;transition:color .3s;}
+  .t-num{font-family:var(--num);font-size:158px;font-weight:700;line-height:.95;
+    letter-spacing:.025em;font-variant-numeric:tabular-nums;color:#ffffff;
+    text-shadow:0 0 44px rgba(123,224,202,.24);transition:color .3s,text-shadow .3s;}
+  .t-num.warn{color:var(--gold-l);text-shadow:0 0 46px rgba(217,184,114,.6);animation:tPulse 1.15s ease-in-out infinite;}
+  .t-num.danger{color:#ff9099;text-shadow:0 0 52px rgba(255,122,134,.72);animation:tPulse .5s ease-in-out infinite;}
+  .t-num.idle{color:#8e9bb6;text-shadow:none;}
+  @keyframes tPulse{50%{opacity:.55}}
+  .t-label.warn{color:var(--gold);}
+  .t-label.danger{color:#ff9099;}
+
+  .t-track{position:relative;width:100%;height:4px;border-radius:2px;background:rgba(255,255,255,.07);
+    margin-top:9.72px;overflow:hidden;}
+  .t-track i{position:absolute;left:0;top:0;height:100%;width:0;border-radius:2px;
+    background:linear-gradient(90deg,rgba(123,224,202,.55),var(--gold));
+    box-shadow:0 0 14px rgba(123,224,202,.5);transition:width 1s linear;}
+
+  .start-slot{flex:0 0 auto;height:49.68px;display:flex;align-items:center;justify-content:center;}
+  .start-btn{
+    display:inline-flex;align-items:center;gap:9px;cursor:pointer;user-select:none;font-family:inherit;
+    font-size:16px;font-weight:800;letter-spacing:.16em;text-indent:.16em;color:#221a06;
+    padding:10.8px 42px;border-radius:999px;border:none;
+    background:linear-gradient(100deg,#f0cf7c,var(--gold-l) 50%,#e0b95f);
+    box-shadow:0 10px 30px -8px rgba(217,184,114,.75), inset 0 1px 0 rgba(255,255,255,.6);
+    transition:.22s;animation:startPulse 2.2s ease-in-out infinite;
+  }
+  .start-btn:hover{transform:translateY(-1px);box-shadow:0 14px 38px -8px rgba(217,184,114,.9);}
+  .start-btn:active{transform:translateY(0) scale(.985);}
+  @keyframes startPulse{50%{box-shadow:0 10px 44px -6px rgba(217,184,114,.95), inset 0 1px 0 rgba(255,255,255,.6)}}
+  .start-btn.off{display:none;}
+
+  .next-line{flex:0 0 auto;display:inline-flex;align-items:center;gap:16px;
+    padding:8.64px 24px;border-radius:8px;
+    background:rgba(255,255,255,.032);border:1px solid var(--line-2);}
+  .next-line .nl-k{font-size:12.5px;letter-spacing:.2em;color:var(--faint);
+    text-transform:uppercase;font-weight:700;}
+  .next-line .nl-v{font-family:var(--num);font-size:26px;font-weight:700;color:#e6ecf8;
+    font-variant-numeric:tabular-nums;letter-spacing:.02em;}
+  .next-line .nl-a{font-family:var(--num);font-size:15.5px;color:rgba(196,186,255,.9);
+    letter-spacing:.06em;font-weight:600;}
+
+  /* ================= Right / Prize ================= */
+  .prize-sum{flex:0 0 auto;display:flex;align-items:center;gap:16px;
+    padding-bottom:10.8px;border-bottom:1px solid var(--line-2);}
+  .ps{display:flex;align-items:baseline;gap:6px;}
+  .ps .v{font-family:var(--num);font-size:28px;font-weight:700;line-height:1;
+    font-variant-numeric:tabular-nums;color:var(--green);}
+  .ps .v.violet{color:#bcefe2;}
+  .ps .k{font-size:11.5px;letter-spacing:.08em;color:#b9bfca;font-weight:700;}
+  .ps-sep{width:1px;height:20px;background:rgba(255,255,255,.1);}
+
+  /* 奖励列表：吃掉中间剩余高度（行高在下方「右栏精调」里定） */
+  .prize-body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:flex-start;
+    gap:5.4px;padding:8.64px 0;overflow:auto;}
+  .prize-body::-webkit-scrollbar{width:4px;}
+  .prize-body::-webkit-scrollbar-thumb{background:rgba(217,184,114,.25);border-radius:2px;}
+
+  /* ---- 奖励：单行列表（行高 / 卡片样式见「右栏精调」） ---- */
+  .pr-row{
+    --m:24px;
+    position:relative;flex:0 0 auto;height:60px;
+    display:grid;grid-template-columns:var(--m) minmax(0,1fr) auto auto;
+    align-items:center;column-gap:9px;
+    padding:0 9.6px;border-radius:7px;
+    background:linear-gradient(90deg,rgba(255,255,255,.028),rgba(255,255,255,.012));
+  }
+  .pr-row .r{font-family:var(--num);font-size:16px;font-weight:700;color:#a9b6ab;
+    font-variant-numeric:tabular-nums;line-height:1;white-space:nowrap;text-align:center;letter-spacing:0;
+    width:var(--m);height:var(--m);display:grid;place-items:center;border-radius:50%;
+    background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08);}
+  .pr-row .nm-wrap{min-width:0;}
+  .pr-row .nm{display:block;min-width:0;font-size:14.5px;font-weight:700;color:#e9eef8;
+    letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2;}
+  .pr-row .nm em{font-style:normal;font-size:.72em;color:var(--faint);letter-spacing:.03em;margin-left:3px;font-weight:500;}
+  .pr-row .tk{font-family:var(--num);font-size:18px;font-weight:700;color:var(--green);
+    font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;line-height:1;}
+  .pr-row .pt{font-family:var(--num);font-size:13.5px;font-weight:600;
+    color:rgba(175,236,222,.92);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;line-height:1;}
+  .pr-row .u{font-size:.66em;color:var(--faint);letter-spacing:.02em;margin-left:1px;font-family:inherit;font-weight:600;}
+
+  .pr-row.t1{
+    background:linear-gradient(90deg,rgba(230,200,132,.18),rgba(230,200,132,.05) 72%,rgba(230,200,132,.015));
+    box-shadow:inset 0 0 0 1px rgba(230,200,132,.18);}
+  .pr-row.t1::before{content:"";position:absolute;left:0;top:16%;bottom:16%;width:2px;border-radius:2px;
+    background:var(--gold);box-shadow:0 0 10px rgba(230,200,132,.85);}
+  .pr-row.t1::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:7px;
+    background:linear-gradient(100deg,transparent 18%,rgba(255,255,255,.06) 46%,transparent 72%);}
+  .pr-row.t1 .r{color:#3a2a06;font-size:16px;border:1px solid rgba(255,255,255,.55);
+    background:linear-gradient(160deg,#ffeebc,#e8bd66 60%,#b9832c);
+    box-shadow:0 0 14px rgba(230,200,132,.5), inset 0 1px 0 rgba(255,255,255,.65);}
+  .pr-row.t1 .nm{color:#fff4d9;font-weight:800;}
+  .pr-row.t1 .tk{font-size:22px;
+    text-shadow:0 0 18px rgba(123,224,202,.35);}
+  .pr-row.t2 .r{color:#2a3242;border:1px solid rgba(255,255,255,.5);
+    background:linear-gradient(160deg,#f2f6ff,#c4cfe6 60%,#8f9db8);
+    box-shadow:0 0 10px rgba(160,180,220,.35), inset 0 1px 0 rgba(255,255,255,.6);}
+  .pr-row.t3 .r{color:#3a2410;border:1px solid rgba(255,255,255,.5);
+    background:linear-gradient(160deg,#ffd9b0,#dd9f63 60%,#a96c3c);
+    box-shadow:0 0 10px rgba(210,150,90,.35), inset 0 1px 0 rgba(255,255,255,.55);}
+  .pr-row.entry .nm{color:#8b98b0;font-weight:600;}
+  .pr-row.entry .tk{color:rgba(116,230,180,.72);}
+
+  /* 赛程进度：横向进度条（替代原圆环） */
+  .sched{flex:0 0 auto;display:flex;flex-direction:column;align-items:stretch;gap:10px;
+    justify-content:flex-end;
+    border-top:1px solid var(--line-2);padding-top:14px;margin-top:12px;}
+  .sched-title{display:flex;align-items:baseline;justify-content:space-between;gap:10px;}
+  .sched-title .t{font-size:15px;letter-spacing:.12em;color:#ccd5e4;font-weight:800;}
+  .sched-title .t em{font-style:normal;color:var(--faint);font-size:.8em;letter-spacing:.16em;margin-left:4px;}
+  .sched-pct{display:flex;align-items:baseline;gap:1px;font-family:var(--num);
+    font-size:26px;font-weight:800;line-height:1;color:var(--gold-l);
+    font-variant-numeric:tabular-nums;text-shadow:0 0 18px rgba(217,184,114,.4);}
+  .sched-pct span{font-size:.6em;color:var(--gold);}
+  .sched-bar{position:relative;height:20px;border-radius:10px;overflow:hidden;
+    background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.06));
+    box-shadow:inset 0 1px 4px rgba(0,0,0,.6), inset 0 0 0 1px rgba(255,255,255,.09);}
+  .sched-bar i{display:block;position:relative;height:100%;width:0;border-radius:9px;
+    background:linear-gradient(90deg,rgba(217,184,114,.5),var(--gold-l));
+    box-shadow:0 0 16px rgba(217,184,114,.55);
+    transition:width .8s cubic-bezier(.4,0,.2,1);}
+  .sched-bar i::after{content:'';position:absolute;inset:0;border-radius:9px;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);
+    transform:translateX(-100%);animation:barShine 2.6s linear infinite;}
+  @keyframes barShine{to{transform:translateX(100%)}}
+  .sched-foot{display:flex;justify-content:space-between;
+    font-size:14px;color:var(--dim);letter-spacing:.03em;}
+  .sched-foot b{color:#e6ecf8;font-weight:700;}
+
+  /* ================= 颁奖特效 ================= */
+  /* 注意：颁奖层在 #stage 内，用 absolute 铺满 1920×1080 画布，随画布等比缩放 */
+  #finale{position:absolute;inset:0;z-index:80;display:none;overflow:hidden;
+    box-shadow:0 0 0 2000px #04060c; /* 超宽屏时补满两侧留白，视觉上仍是全屏黑场 */
+    background:
+      radial-gradient(circle at 50% 40%, rgba(74,56,20,.62), rgba(74,56,20,0) 58%),
+      radial-gradient(circle at 50% 90%, rgba(20,26,44,.9), rgba(20,26,44,0) 60%),
+      #04060c;}
+  #finale.show{display:block;animation:finFade .7s ease both;}
+  @keyframes finFade{from{opacity:0}to{opacity:1}}
+  #fxCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+  .fin-rays{position:absolute;left:50%;top:34%;width:2496px;height:2496px;transform:translate(-50%,-50%);
+    background:conic-gradient(from 0deg,rgba(217,184,114,.085) 0 2deg,transparent 2deg 20deg);
+    mask-image:radial-gradient(circle,#000 0%,transparent 60%);-webkit-mask-image:radial-gradient(circle,#000 0%,transparent 60%);
+    animation:spin 60s linear infinite;}
+  @keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+  .fin-glow{position:absolute;left:50%;top:38%;width:778px;height:778px;transform:translate(-50%,-50%);
+    background:radial-gradient(circle,rgba(217,184,114,.2),transparent 66%);filter:blur(16px);
+    animation:breathe 4s ease-in-out infinite;}
+  @keyframes breathe{50%{opacity:.5;transform:translate(-50%,-50%) scale(1.1)}}
+  .fin-inner{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:17px;padding:43px 58px;text-align:center;}
+  .fin-eyebrow{font-size:13px;letter-spacing:.62em;text-indent:.62em;color:rgba(217,184,114,.78);
+    animation:finUp .8s .1s both;}
+  .fin-title{font-size:84px;font-weight:800;letter-spacing:.07em;line-height:1;
+    background:linear-gradient(180deg,#fffdf6 8%,#f2d89c 54%,#b98f38 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 0 36px rgba(217,184,114,.4));animation:finPop .95s .2s cubic-bezier(.2,1.4,.4,1) both;}
+  .fin-sub{font-size:15px;letter-spacing:.24em;color:rgba(214,225,246,.7);text-indent:.24em;
+    animation:finUp .9s .55s both;}
+  @keyframes finUp{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+  @keyframes finPop{0%{opacity:0;transform:scale(.74)}60%{opacity:1;transform:scale(1.03)}100%{opacity:1;transform:scale(1)}}
+  .podium{display:flex;align-items:flex-end;justify-content:center;gap:28px;
+    margin-top:17.28px;width:100%;max-width:1050px;}
+  .podium-item{display:flex;flex-direction:column;align-items:center;gap:9px;flex:1;max-width:290px;
+    animation:finUp .9s both;}
+  .podium-item:nth-child(1){animation-delay:.72s;}
+  .podium-item:nth-child(2){animation-delay:.88s;}
+  .podium-item:nth-child(3){animation-delay:1.04s;}
+  .podium-item .crown{width:30px;height:22px;color:var(--gold-l);
+    filter:drop-shadow(0 0 12px rgba(247,229,184,.7));animation:crownFloat 2.8s ease-in-out infinite;}
+  @keyframes crownFloat{50%{transform:translateY(-6px)}}
+  .podium-item .who{font-size:18px;font-weight:700;letter-spacing:.16em;color:#fff;text-indent:.16em;}
+  .podium-item .gain{display:flex;gap:12px;align-items:baseline;font-family:var(--num);font-variant-numeric:tabular-nums;}
+  .podium-item .gain .tk{font-size:22px;font-weight:700;color:var(--green);}
+  .podium-item .gain .pt{font-size:17px;font-weight:600;color:#c3b8ff;}
+  .podium-item .gain .u{font-size:10px;color:rgba(190,205,232,.6);letter-spacing:.1em;margin-left:-6px;font-family:inherit;}
+  .podium-block{width:100%;border-radius:10px 10px 0 0;display:grid;place-items:center;
+    font-family:var(--num);font-weight:700;font-size:36px;color:rgba(8,11,18,.7);
+    border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.45), 0 -6px 34px rgba(0,0,0,.4);}
+  .podium-item.p2 .podium-block{height:118.8px;
+    background:linear-gradient(180deg,#eef2fb,#b9c5e2 70%,#8d9abb);}
+  .podium-item.p1 .podium-block{height:170.64px;
+    background:linear-gradient(180deg,#fff8dc,#f0cf7c 62%,#c49a3c);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 46px rgba(217,184,114,.5);}
+  .podium-item.p3 .podium-block{height:92.88px;
+    background:linear-gradient(180deg,#f9e3c8,#d8a878 68%,#ad7e4c);}
+  .podium-item.p1{order:2;} .podium-item.p2{order:1;} .podium-item.p3{order:3;}
+  .fin-foot{margin-top:28px;display:flex;gap:14px;align-items:center;animation:finUp 1s 1.3s both;}
+  .fin-foot .btn{font-size:15px;padding:13px 30px;
+    border-radius:10px;letter-spacing:.08em;}
+  .fin-close{position:absolute;top:24px;right:28px;z-index:5;width:56px;height:56px;border-radius:50%;
+    display:grid;place-items:center;font-size:28px;color:rgba(214,225,246,.6);cursor:pointer;
+    border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);backdrop-filter:blur(8px);transition:.2s;}
+  .fin-close:hover{color:#fff;border-color:var(--gold);box-shadow:0 0 18px rgba(217,184,114,.3);}
+  body.finished .grid{filter:saturate(.7) brightness(.78);}
+
+  .grid > .panel{animation:panelIn .7s cubic-bezier(.2,.8,.3,1) both;}
+  .grid > .panel:nth-child(1){animation-delay:.05s}
+  .grid > .panel:nth-child(2){animation-delay:.16s}
+  .grid > .panel:nth-child(3){animation-delay:.27s}
+  @keyframes panelIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+  /* 尊重系统「减少动态效果」：直接呈现最终画面，避免元素停留在动画起始态 */
+  @media (prefers-reduced-motion: reduce){
+    #finale.show,.fin-eyebrow,.fin-title,.fin-sub,.podium-item,.fin-foot{animation:none !important;}
+    .fin-eyebrow,.fin-title,.fin-sub,.podium-item,.fin-foot{opacity:1 !important;transform:none !important;}
+    .fin-rays,.fin-glow,.podium-item .crown,.t-num.warn,.t-num.danger,.start-btn,
+    body::before,.b-num.bb,.grid > .panel{animation:none !important;transform:none !important;opacity:1 !important;}
+  }
+
+  /* ============ 黑白高级主题（覆盖） ============ */
+  :root{
+    --gold:#f1f2f5; --gold-l:#ffffff; --gold-d:#6f7279;
+    --cyan:#dcdfe6; --green:#ffffff; --violet:#d3d5dd;
+    --dim:#a9acb5; --faint:#5f626b;
+  }
+  body::before{background:radial-gradient(ellipse at center, rgba(255,255,255,.05), transparent 66%);}
+  .topbar::after{background:linear-gradient(90deg,rgba(255,255,255,.55),rgba(255,255,255,.14) 32%,rgba(255,255,255,.06) 70%,transparent);}
+
+  .panel{
+    background:linear-gradient(168deg,rgba(255,255,255,.035),rgba(255,255,255,.008) 60%);
+    border-color:rgba(255,255,255,.13);
+    box-shadow:0 26px 60px -24px rgba(0,0,0,.95), 0 0 0 1px rgba(255,255,255,.02),
+      inset 0 1px 0 rgba(255,255,255,.06), inset 0 0 44px rgba(255,255,255,.012);
+  }
+  .panel::before{background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);}
+
+  .logo{
+    border-color:rgba(255,255,255,.9);
+    background:radial-gradient(circle at 50% 42%, #23252c, #0c0d10 78%);
+    box-shadow:0 0 0 2px #050607, 0 0 0 3px rgba(255,255,255,.3),
+      0 8px 22px rgba(0,0,0,.55), inset 0 0 14px rgba(255,255,255,.14);
+  }
+  /* 用 background-image 而非 background 简写：简写会把 background-clip 重置成 border-box，
+     渐变就会糊满整块，文字被透明掉（颁奖标题变白块的元凶） */
+  .logo i{background-image:linear-gradient(180deg,#ffffff,#cfd2d9);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;
+    filter:drop-shadow(0 1px 1px rgba(0,0,0,.4));}
+
+  .ptitle .dot{background:#fff;box-shadow:0 0 10px rgba(255,255,255,.9);}
+  /* 左栏行与主行的颜色/字号走基础规则（--gold 在本主题已是近白），此处不再重复定义 */
+  .stp-btn{border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;}
+  .stp-btn:hover{background:rgba(255,255,255,.2);border-color:#fff;}
+  .m-track{background:rgba(255,255,255,.1);}
+  .m-track i{background:linear-gradient(90deg,rgba(220,224,233,.6),#ffffff);box-shadow:0 0 10px rgba(255,255,255,.5);}
+  .m-foot b{color:#f0f1f5;}
+
+  .center{
+    border-color:rgba(255,255,255,.3);
+    background:radial-gradient(120% 95% at 50% 0%, rgba(255,255,255,.05), transparent 58%),
+      linear-gradient(168deg,rgba(28,30,36,.72),rgba(9,10,13,.92) 66%);
+    box-shadow:0 30px 70px -26px rgba(0,0,0,.96), inset 0 1px 0 rgba(255,255,255,.07),
+      0 0 0 1px rgba(255,255,255,.05), 0 0 92px -30px rgba(255,255,255,.18);
+  }
+  .center::after{background:radial-gradient(42% 28% at 50% 46%, rgba(255,255,255,.06), transparent 72%),
+      radial-gradient(74% 56% at 50% 46%, rgba(255,255,255,.03), transparent 80%);}
+  .corner.tl,.corner.tr,.corner.bl,.corner.br{border-color:rgba(255,255,255,.6);}
+
+  .c-lv{border-color:rgba(255,255,255,.3);background:linear-gradient(100deg,rgba(255,255,255,.09),rgba(255,255,255,.025));
+    box-shadow:0 0 24px -12px rgba(255,255,255,.5), inset 0 1px 0 rgba(255,255,255,.1);}
+  .c-lv .k{color:rgba(255,255,255,.72);}
+  .c-lv .n{color:#ffffff;}
+  .c-lv .t{color:#c9cdd6;}
+
+  .b-num.sb{background-image:linear-gradient(180deg,#ffffff,#eef0f4 55%,#aeb3bd);
+    filter:drop-shadow(0 0 30px rgba(255,255,255,.28));}
+  .b-num.bb{background-image:linear-gradient(180deg,#ffffff,#ffffff 60%,#d5d8df);
+    background-size:100% 200%;background-position:50% 100%;
+    filter:drop-shadow(0 0 32px rgba(255,255,255,.4));
+    animation:bbSheen 6s ease-in-out infinite;}
+  .b-cap.sb{color:#c3c7d0;text-shadow:0 0 18px rgba(255,255,255,.25);}
+  .b-cap.bb{color:#ffffff;text-shadow:0 0 20px rgba(255,255,255,.5);}
+  .b-div{color:rgba(255,255,255,.28);}
+
+  .ante-row{border-color:rgba(255,255,255,.3);background:linear-gradient(120deg,rgba(255,255,255,.1),rgba(255,255,255,.03));}
+  .ante-row .ante-k{color:#cfd2da;}
+  .ante-row .ante-v{color:#ffffff;text-shadow:0 0 26px rgba(255,255,255,.4);}
+
+  .t-num{text-shadow:0 0 44px rgba(255,255,255,.24);}
+  .t-num.idle{color:#8e929d;}
+  .t-num.warn{text-shadow:0 0 46px rgba(255,255,255,.6);}
+  .t-track{background:rgba(255,255,255,.09);}
+  .t-track i{background:linear-gradient(90deg,rgba(220,224,233,.55),#ffffff);box-shadow:0 0 14px rgba(255,255,255,.5);}
+
+  .start-btn{color:#0a0a0c;background:linear-gradient(100deg,#ffffff,#eef0f5 50%,#d8dbe2);
+    box-shadow:0 10px 30px -8px rgba(255,255,255,.5), inset 0 1px 0 rgba(255,255,255,.9);}
+  .start-btn:hover{box-shadow:0 14px 38px -8px rgba(255,255,255,.7);}
+
+  .ps .v.violet{color:#eef0f4;}
+  .prize-body::-webkit-scrollbar-thumb{background:rgba(255,255,255,.28);}
+  .pr-row .r{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.12);}
+  .pr-row .nm{color:#eef0f4;}
+  .pr-row.t1{background:linear-gradient(90deg,rgba(255,255,255,.16),rgba(255,255,255,.04) 72%,rgba(255,255,255,.015));
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);}
+  .pr-row.t1::before{background:#fff;box-shadow:0 0 10px rgba(255,255,255,.85);}
+  .pr-row.t1::after{background:linear-gradient(100deg,transparent 18%,rgba(255,255,255,.09) 46%,transparent 72%);}
+  .pr-row.t1 .r{color:#0a0a0c;border-color:rgba(255,255,255,.6);background:linear-gradient(160deg,#ffffff,#e7e9ee 60%,#c0c4cc);
+    box-shadow:0 0 14px rgba(255,255,255,.5), inset 0 1px 0 rgba(255,255,255,.7);}
+  .pr-row.t2 .r{color:#20242a;border-color:rgba(255,255,255,.5);background:linear-gradient(160deg,#f5f6f8,#c9ccd3 60%,#9ba0a9);
+    box-shadow:0 0 10px rgba(255,255,255,.3), inset 0 1px 0 rgba(255,255,255,.6);}
+  .pr-row.t3 .r{color:#20242a;border-color:rgba(255,255,255,.45);background:linear-gradient(160deg,#fbfbfc,#d3d5da 60%,#a8abb2);
+    box-shadow:0 0 10px rgba(255,255,255,.28), inset 0 1px 0 rgba(255,255,255,.6);}
+  .sched-bar i{background:linear-gradient(90deg,rgba(255,255,255,.45),#ffffff);box-shadow:0 0 14px rgba(255,255,255,.6);}
+
+  .fin-rays{background:conic-gradient(from 0deg,rgba(255,255,255,.09) 0 2deg,transparent 2deg 20deg);}
+  .fin-glow{background:radial-gradient(circle,rgba(255,255,255,.2),transparent 66%);}
+  .fin-title{background-image:linear-gradient(180deg,#ffffff 8%,#e8eaf0 54%,#9ea3ad 100%);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;
+    filter:drop-shadow(0 0 36px rgba(255,255,255,.45));}
+  .podium-item.p1 .podium-block{background:linear-gradient(180deg,#ffffff,#e4e6eb 62%,#b9bdc6);color:#0a0a0c;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 0 46px rgba(255,255,255,.35);}
+  .podium-item.p2 .podium-block{background:linear-gradient(180deg,#f2f3f6,#c6cad2 70%,#92979f);color:#0a0a0c;}
+  .podium-item.p3 .podium-block{background:linear-gradient(180deg,#f7f8fa,#cfd2d8 70%,#9da1aa);color:#0a0a0c;}
+
+  /* ================= Hint / Controls ================= */
+  .hint{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:40;
+    font-size:10.5px;letter-spacing:.2em;color:var(--dim);background:rgba(10,13,22,.95);
+    border:1px solid rgba(217,184,114,.28);padding:8px 17px;border-radius:6px;backdrop-filter:blur(10px);
+    box-shadow:0 12px 34px rgba(0,0,0,.7);transition:opacity .6s;pointer-events:none;text-transform:uppercase;}
+  .hint.hide{opacity:0;}
+
+  .ctrlbar{
+    position:fixed;left:50%;bottom:22px;transform:translate(-50%,150%);z-index:60;
+    display:flex;gap:6px;align-items:center;padding:8px 10px;border-radius:12px;
+    background:rgba(10,13,22,.93);border:1px solid var(--line);
+    backdrop-filter:blur(18px);box-shadow:0 20px 50px rgba(0,0,0,.65);
+    opacity:0;transition:transform .45s cubic-bezier(.2,.9,.3,1.15),opacity .45s;
+    /* 关键：fixed + left:50% 时宽度会按"剩余空间"收窄导致莫名换行，这里强制按内容撑开 */
+    width:max-content;max-width:98vw;flex-wrap:nowrap;
+  }
+  .ctrlbar.show{transform:translate(-50%,0);opacity:1;}
+  .btn{
+    display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none;
+    font-size:12px;font-weight:600;letter-spacing:.04em;color:#dbe3f2;font-family:inherit;
+    background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.1);
+    border-radius:8px;padding:8px 11px;transition:.18s;white-space:nowrap;flex:0 0 auto;
+  }
+  .btn:hover{border-color:rgba(217,184,114,.55);color:var(--gold-l);background:rgba(217,184,114,.09);}
+  .btn:active{transform:translateY(1px);}
+  .btn .ico{font-size:13px;opacity:.9;}
+  .btn.primary{border-color:rgba(217,184,114,.45);color:var(--gold-l);background:rgba(217,184,114,.12);}
+  .btn.primary:hover{background:rgba(217,184,114,.2);border-color:var(--gold);}
+  .btn.danger{border-color:rgba(255,122,134,.34);color:#ffb0b7;background:rgba(255,122,134,.08);}
+  .btn.danger:hover{background:rgba(255,122,134,.18);border-color:var(--red);color:#fff;}
+  .btn.danger.armed{border-color:var(--red);color:#fff;background:rgba(255,122,134,.42);
+    box-shadow:0 0 22px rgba(255,122,134,.45);animation:armedPulse .9s ease-in-out infinite;}
+  @keyframes armedPulse{50%{box-shadow:0 0 34px rgba(255,122,134,.8)}}
+  .ctrl-sep{width:1px;height:24px;background:rgba(255,255,255,.1);margin:0 2px;}
+
+  /* ================= Settings ================= */
+  .modal-mask{position:fixed;inset:0;z-index:70;background:rgba(2,4,9,.74);backdrop-filter:blur(8px);
+    display:none;align-items:center;justify-content:center;}
+  .modal-mask.show{display:flex;}
+  .modal{width:min(860px,94vw);max-height:88vh;overflow:auto;border-radius:16px;position:relative;
+    background:linear-gradient(165deg,rgba(22,26,38,.985),rgba(9,12,20,.985));
+    border:1px solid var(--line);box-shadow:0 40px 90px rgba(0,0,0,.7);padding:26px 28px;cursor:default;}
+  .modal::-webkit-scrollbar{width:6px;}
+  .modal::-webkit-scrollbar-thumb{background:rgba(217,184,114,.25);border-radius:3px;}
+  .modal h2{font-size:19px;letter-spacing:.14em;margin-bottom:5px;font-weight:700;
+    background:linear-gradient(90deg,#fff,var(--gold-l));-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .modal .sub{font-size:10px;color:var(--faint);letter-spacing:.22em;margin-bottom:20px;text-transform:uppercase;}
+  .modal .close{position:absolute;top:16px;right:20px;font-size:20px;color:var(--faint);cursor:pointer;line-height:1;}
+  .modal .close:hover{color:var(--red);}
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:11px;color:var(--dim);letter-spacing:.1em;margin-bottom:6px;}
+  .field input{width:100%;padding:9px 11px;border-radius:7px;border:1px solid rgba(255,255,255,.1);
+    background:rgba(255,255,255,.035);color:var(--txt);font-size:13px;font-family:inherit;transition:.15s;}
+  .field input:focus{outline:none;border-color:rgba(217,184,114,.6);background:rgba(217,184,114,.05);}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;}
+  .row4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;}
+
+  .editor{margin-top:6px;border:1px solid rgba(255,255,255,.07);border-radius:10px;overflow:hidden;}
+  .editor .ed-head,.editor .ed-row{display:grid;gap:8px;align-items:center;padding:7px 10px;}
+  .editor .ed-head{background:rgba(255,255,255,.035);font-size:10px;color:var(--faint);letter-spacing:.1em;text-transform:uppercase;}
+  .editor .ed-row{border-top:1px solid rgba(255,255,255,.05);font-size:11px;color:var(--faint);}
+  .editor .ed-row input{padding:6px 7px;font-size:12px;text-align:center;background:rgba(255,255,255,.04);
+    border:1px solid rgba(255,255,255,.1);border-radius:5px;color:var(--txt);font-family:inherit;width:100%;}
+  .editor .ed-row input:focus{outline:none;border-color:rgba(111,216,234,.6);}
+  .editor .ed-row .rm{cursor:pointer;color:var(--faint);text-align:center;font-size:15px;line-height:1;}
+  .editor .ed-row .rm:hover{color:var(--red);}
+  .editor .ed-row .add{cursor:pointer;color:rgba(217,184,114,.7);text-align:center;font-size:14px;line-height:1;
+    border:1px solid rgba(217,184,114,.25);border-radius:5px;background:rgba(217,184,114,.06);padding:3px 0;}
+  .editor .ed-row .add:hover{color:#fff;background:rgba(217,184,114,.2);border-color:var(--gold);}
+  .blind-editor .ed-head,.blind-editor .ed-row{grid-template-columns:38px 1fr 1fr 1fr 1fr 30px;}
+  .prize-editor .ed-head,.prize-editor .ed-row{grid-template-columns:64px 1fr 72px 72px 56px 30px;}
+  .prize-editor .ed-row.fresh{background:rgba(217,184,114,.07);}
+  .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap;}
+  .btn.lg{padding:11px 20px;font-size:13px;}
+  .btn.solid{background:linear-gradient(90deg,var(--gold),var(--gold-l));color:#221a06;border:none;font-weight:700;}
+  .btn.solid:hover{box-shadow:0 0 22px rgba(217,184,114,.35);color:#221a06;}
+  .blind-editor{max-height:320px;overflow-y:auto;overflow-x:hidden;}
+  .blind-editor::-webkit-scrollbar{width:5px;}
+  .blind-editor::-webkit-scrollbar-thumb{background:rgba(217,184,114,.28);border-radius:3px;}
+  .blind-editor .ed-head{position:sticky;top:0;z-index:3;background:#151a27;border-bottom:1px solid rgba(255,255,255,.07);}
+  .sec-title{font-size:11px;letter-spacing:.16em;color:var(--gold);margin:20px 0 4px;
+    border-top:1px solid rgba(255,255,255,.07);padding-top:14px;text-transform:uppercase;}
+  .sec-title.collapsible{display:flex;align-items:center;justify-content:space-between;gap:14px;cursor:pointer;user-select:none;}
+  .sec-title.collapsible:hover{color:var(--gold-l);}
+  .sec-title .chev{font-size:10px;letter-spacing:.08em;color:var(--faint);font-weight:500;text-transform:none;}
+  .sec-tools{display:flex;align-items:center;gap:12px;}
+  .mini-btn{font-size:10px;font-weight:600;letter-spacing:.05em;padding:4px 9px;border-radius:5px;cursor:pointer;
+    border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:var(--dim);
+    transition:.2s;font-family:inherit;text-transform:none;}
+  .mini-btn:hover{border-color:rgba(217,184,114,.6);color:var(--gold-l);}
+  #blindPanel.hide{display:none;}
+  .add-row{margin-top:10px;display:inline-flex;gap:10px;}
+  .prize-tip{font-size:11px;color:var(--faint);margin-top:8px;letter-spacing:.02em;line-height:1.85;}
+  .prize-tip b{color:#dfe4ee;font-weight:800;}
+
+  /* ---- 动态奖励（设置面板） ---- */
+  .dyn-box{margin-top:8px;border:1px dashed rgba(230,200,132,.26);border-radius:10px;
+    padding:12px 14px 14px;background:rgba(230,200,132,.03);}
+  .dyn-sw{display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px;cursor:pointer;user-select:none;
+    font-size:12.5px;color:var(--strong);font-weight:700;margin-bottom:12px;}
+  .dyn-sw input{width:16px;height:16px;accent-color:#e8bd66;cursor:pointer;flex:0 0 auto;}
+  .dyn-sw em{font-style:normal;flex:1 1 100%;margin-left:25px;
+    font-size:10.5px;color:var(--faint);font-weight:500;letter-spacing:.01em;line-height:1.5;}
+  .field select{width:100%;padding:9px 11px;border-radius:7px;border:1px solid rgba(255,255,255,.1);
+    background:rgba(255,255,255,.04);color:#e6ebf5;font-size:12px;font-family:inherit;cursor:pointer;}
+  .field select:focus{outline:none;border-color:rgba(217,184,114,.6);background:rgba(217,184,114,.05);}
+  .dyn-live{font-size:11px;color:#cdd4e2;letter-spacing:.01em;line-height:1.6;
+    padding:8px 10px;border-radius:7px;background:rgba(255,255,255,.04);
+    border-left:2px solid rgba(230,200,132,.55);margin-bottom:12px;}
+  .dyn-grid{display:flex;gap:12px;}
+  .dyn-grid .field{flex:1 1 0;min-width:0;margin-bottom:0;}
+  .dyn-grid .field:first-child{flex:1.25 1 0;}
+  #dynCurveWrap .field{max-width:240px;}
+  #dynFundWrap .field{margin-bottom:0;}
+  .dyn-seg{margin:0 0 2px;}
+  .dyn-gap{margin-top:12px;}
+  .dyn-off{display:none !important;}
+  .seg{display:flex;gap:6px;margin-bottom:10px;}
+  .seg button{flex:1 1 0;font-family:inherit;font-size:11.5px;font-weight:800;letter-spacing:.04em;
+    padding:7px 18px;border-radius:7px;cursor:pointer;transition:.18s;white-space:nowrap;
+    border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:var(--dim);}
+  .seg button:hover{border-color:rgba(217,184,114,.55);color:var(--gold-l);}
+  .seg button.on{background:rgba(217,184,114,.16);border-color:rgba(217,184,114,.6);color:#ffeec2;
+    box-shadow:inset 0 0 0 1px rgba(217,184,114,.16), 0 0 14px -6px rgba(217,184,114,.55);}
+  .dyn-editor .ed-head,.dyn-editor .ed-row{grid-template-columns:1fr 1fr 30px;}
+  .dyn-split .ed-head,.dyn-split .ed-row{grid-template-columns:58px 1fr 1fr 30px;}
+  .dyn-sub{font-size:11px;color:var(--dim);font-weight:800;letter-spacing:.03em;margin:14px 0 6px;line-height:1.5;}
+  .dyn-sum{font-size:11.5px;color:var(--faint);margin-top:7px;letter-spacing:.02em;}
+  .dyn-sum b{color:#e8d6a8;font-weight:800;}
+  .dyn-sum.bad{color:rgba(255,140,148,.9);}
+  .dyn-sum.bad b{color:var(--red);}
+  .dyn-sum.warn{color:rgba(232,189,102,.8);}
+  .dyn-sum.warn b{color:rgba(232,189,102,.95);}
+  .dyn-split .ed-row .idx{display:grid;place-items:center;height:26px;border-radius:7px;
+    font-size:11.5px;font-weight:800;color:#cfd6e4;background:rgba(255,255,255,.05);}
+  .dyn-editor .ed-head>div,.dyn-split .ed-head>div{text-align:center;text-indent:0;}
+  /* 非「按比例」分配时比例表只读感：仍可编辑（留着切回来用），但整体压暗 */
+  .dyn-split.dim{opacity:.45;}
+
+  /* ---- 按人数查表：列数随名次增减，横向滚动只发生在表内，绝不撑破弹窗 ---- */
+  .dyn-gen{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0;}
+  .dyn-gen label{font-size:10.5px;color:var(--dim);letter-spacing:.04em;}
+  .dyn-gen input{width:58px;padding:5px 6px;font-size:12px;text-align:center;font-family:inherit;
+    border:1px solid rgba(255,255,255,.1);border-radius:5px;background:rgba(255,255,255,.04);color:var(--txt);}
+  .dyn-gen input:focus{outline:none;border-color:rgba(111,216,234,.6);}
+  .dyn-gen .gen-btn{margin-left:auto;padding:6px 12px;font-size:11px;}
+  /* 表高设上限：16 档也不会把弹窗撑成一条长卷，表头吸附在顶部 */
+  .dyn-tbl-wrap{max-height:clamp(180px,42vh,340px);overflow:auto;-webkit-overflow-scrolling:touch;
+    border-radius:10px;border:1px solid rgba(255,255,255,.07);}
+  .dyn-tbl{min-width:100%;}
+  .dyn-tbl .t-head,.dyn-tbl .t-row{display:grid;gap:6px;align-items:center;padding:6px 8px;}
+  .dyn-tbl .t-head{position:sticky;top:0;z-index:2;background:#141824;
+    font-size:10px;color:var(--faint);letter-spacing:.08em;text-align:center;
+    border-bottom:1px solid rgba(255,255,255,.08);}
+  .dyn-tbl .t-row{border-top:1px solid rgba(255,255,255,.05);}
+  .dyn-tbl .t-row:first-of-type{border-top:none;}
+  .dyn-tbl input{width:100%;padding:5px 4px;font-size:12px;text-align:center;font-family:inherit;
+    background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:5px;color:var(--txt);}
+  .dyn-tbl input:focus{outline:none;border-color:rgba(111,216,234,.6);}
+  .dyn-tbl .t-at{font-weight:800;color:#e8d6a8;}
+  .dyn-tbl .t-pr{display:flex;align-items:center;justify-content:center;gap:2px;margin-top:3px;}
+  .dyn-tbl .t-pr i{font-style:normal;font-size:9px;color:rgba(255,255,255,.36);letter-spacing:0;flex:0 0 auto;}
+  .dyn-tbl .t-pct{margin-top:0;padding:2px 2px;font-size:10px;background:rgba(255,255,255,.025);
+    border-color:rgba(255,255,255,.07);color:var(--faint);flex:0 1 54px;width:54px;min-width:28px;}
+  .dyn-tbl .t-hint{font-size:9px;color:rgba(255,255,255,.28);letter-spacing:.02em;margin-top:2px;}
+  /* 删档按钮铺满整格：触摸时点哪都能中，不会误删相邻档 */
+  .dyn-tbl .t-rm{cursor:pointer;color:var(--faint);font-size:15px;line-height:1;
+    align-self:stretch;display:grid;place-items:center;border-radius:5px;transition:.15s;}
+  .dyn-tbl .t-rm:hover{color:var(--red);background:rgba(255,122,134,.12);}
+  .dyn-tbl-wrap::-webkit-scrollbar{height:6px;}
+  .dyn-tbl-wrap::-webkit-scrollbar-thumb{background:rgba(217,184,114,.3);border-radius:3px;}
+  .bulk-time{margin-top:16px;border:1px dashed rgba(111,216,234,.22);border-radius:10px;padding:12px 14px 4px;
+    background:rgba(111,216,234,.03);}
+  .bulk-time .bulk-title{font-size:10.5px;letter-spacing:.16em;color:var(--cyan);margin-bottom:10px;text-transform:uppercase;}
+  .bulk-time .bulk-tip{font-size:10.5px;color:var(--faint);margin:0 0 10px;letter-spacing:.02em;line-height:1.5;}
+
+  /* ================= 响应式 ================= */
+  /* ===== iOS 无法原生全屏 → 保留等比缩放，只做视觉上的铺满（不改变 1920×1080 设计稿） ===== */
+  body.demo-fs{overscroll-behavior:none;}
+  /* 注意：这里绝不能再抬高画布层级，否则画布会盖住控制台（手机端"点了没反应"的根因） */
+  body.demo-fs #vp{z-index:3;}
+
+  /* ===== 层级表（统一管理，从低到高）=====
+     #vp/画布 3 · hint 40 · ctrlbar 60 · modal 70 · finale 80 · fs-prompt 90 · rotate-hint 999 */
+
+  /* ===== 强制横屏旋转提示（仅窄屏竖放时覆盖显示） ===== */
+  .rotate-hint{
+    position:fixed;inset:0;z-index:999;display:none;
+    align-items:center;justify-content:center;flex-direction:column;gap:14px;
+    background:radial-gradient(120% 120% at 50% 10%, #10131c, #030406 70%);
+    color:#fff;text-align:center;padding:24px;
+  }
+  .rotate-hint .rh-phone{font-size:64px;animation:rhTilt 1.6s ease-in-out infinite;}
+  @keyframes rhTilt{0%,100%{transform:rotate(0)}50%{transform:rotate(90deg)}}
+  .rotate-hint .rh-title{font-size:22px;font-weight:800;letter-spacing:.12em;color:#f1f2f5;}
+  .rotate-hint .rh-sub{font-size:13px;color:#8b93a3;letter-spacing:.06em;line-height:1.7;max-width:280px;}
+  .rotate-hint .rh-btn{margin-top:8px;padding:11px 26px;border-radius:999px;cursor:pointer;
+    font-family:inherit;font-size:14px;font-weight:800;letter-spacing:.1em;color:#0a0a0c;border:none;
+    background:linear-gradient(180deg,#ffffff,#dcdfe6 60%,#b9bdc5);
+    box-shadow:0 10px 26px -8px rgba(255,255,255,.5), inset 0 1px 0 rgba(255,255,255,.9);}
+  .rotate-hint .rh-btn:active{transform:scale(.97);}
+  @media (orientation:portrait) and (max-width:1200px){
+    .rotate-hint{display:flex;}
+  }
+  @media (orientation:landscape){
+    .rotate-hint{display:none;}
+  }
+
+  /* ===== iOS 无边框全屏引导（普通 Safari 无法隐藏地址栏，需"添加到主屏幕"） ===== */
+  .fs-prompt{
+    position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:90;
+    width:min(420px,90vw);text-align:center;padding:12px 16px;border-radius:12px;
+    background:rgba(10,13,22,.96);border:1px solid rgba(217,184,114,.4);
+    box-shadow:0 18px 50px rgba(0,0,0,.7);backdrop-filter:blur(12px);
+  }
+  .fs-prompt b{display:block;color:#fff;font-size:14px;letter-spacing:.06em;margin-bottom:6px;}
+  .fs-prompt span{display:block;color:#9aa4b6;font-size:12px;line-height:1.6;}
+  .fs-prompt i{font-style:normal;color:var(--gold-l);}
+  .fs-prompt button{margin-top:10px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);
+    color:#fff;border-radius:8px;padding:7px 22px;font-family:inherit;font-size:13px;cursor:pointer;}
+
+  .hint{border:1px solid rgba(255,255,255,.26);background:rgba(12,13,16,.96);}
+  .ctrlbar{border:1px solid rgba(255,255,255,.2);background:rgba(13,14,18,.96);}
+  .btn:hover{border-color:rgba(255,255,255,.6);color:#fff;background:rgba(255,255,255,.08);}
+  .btn.primary{border-color:rgba(255,255,255,.42);color:#fff;background:rgba(255,255,255,.1);}
+  .btn.primary:hover{background:rgba(255,255,255,.18);border-color:#fff;color:#fff;}
+  .btn.danger{color:#ff8b93;}
+
+  /* ============ 钢琴黑 / 黑曜石质感（升级） ============ */
+  html,body{background:#000;}
+  body{
+    background:
+      radial-gradient(120% 160% at 50% -30%, rgba(255,255,255,.08), rgba(255,255,255,.015) 42%, transparent 66%),
+      radial-gradient(900px 620px at 6% 108%, rgba(255,255,255,.03), transparent 56%),
+      radial-gradient(900px 620px at 100% 104%, rgba(255,255,255,.025), transparent 56%),
+      linear-gradient(180deg,#0a0a0b 0%, #000000 58%, #000000 100%);
+  }
+  .panel{
+    background:linear-gradient(135deg, rgba(255,255,255,.045), rgba(255,255,255,.012) 34%, rgba(14,14,16,.55) 52%, rgba(2,2,3,.98) 100%);
+    border-color:rgba(255,255,255,.10);
+    box-shadow:0 26px 60px -24px #000, 0 0 0 1px rgba(255,255,255,.028),
+      inset 0 1px 0 rgba(255,255,255,.16), inset 0 -1px 0 rgba(0,0,0,.8),
+      inset 0 0 60px rgba(0,0,0,.5);
+  }
+  .panel::before{background:linear-gradient(90deg,transparent,rgba(255,255,255,.62),transparent);}
+
+  .center{
+    border-color:rgba(255,255,255,.26);
+    background:radial-gradient(120% 95% at 50% 0%, rgba(255,255,255,.045), transparent 56%),
+      linear-gradient(165deg, rgba(22,23,26,.8), rgba(2,2,3,.98) 64%);
+    box-shadow:0 30px 70px -26px #000, inset 0 1px 0 rgba(255,255,255,.12),
+      0 0 90px -34px rgba(255,255,255,.1);
+  }
+  .corner.tl,.corner.tr,.corner.bl,.corner.br{border-color:rgba(255,255,255,.72);}
+
+  .logo{border-color:rgba(255,255,255,.95);
+    box-shadow:0 0 0 2px #050607, 0 0 0 3px rgba(255,255,255,.36), 0 10px 26px rgba(0,0,0,.6),
+      inset 0 0 16px rgba(255,255,255,.16);}
+
+  .c-lv{border-color:rgba(255,255,255,.34);
+    background:linear-gradient(135deg,rgba(255,255,255,.12),rgba(255,255,255,.03) 55%,rgba(0,0,0,.12));
+    box-shadow:0 0 26px -12px rgba(255,255,255,.56), inset 0 1px 0 rgba(255,255,255,.13);}
+  .c-lv .k{color:rgba(255,255,255,.66);}
+  .c-lv .n{filter:drop-shadow(0 0 14px rgba(255,255,255,.45));}
+
+  .b-num.sb{background-image:linear-gradient(180deg,#ffffff,#eef0f4 40%,#b9bdc5 78%,#82868e);
+    filter:drop-shadow(0 0 30px rgba(255,255,255,.35));}
+  .b-num.bb{background-image:linear-gradient(180deg,#ffffff,#ffffff 60%,#d5d8df 92%,#aeb2ba);
+    background-size:100% 200%;background-position:50% 100%;
+    filter:drop-shadow(0 0 34px rgba(255,255,255,.45));
+    animation:bbSheen 6s ease-in-out infinite;}
+  .b-cap.sb{color:#cfd3dc;text-shadow:0 0 18px rgba(255,255,255,.28);}
+  .b-cap.bb{color:#ffffff;text-shadow:0 0 20px rgba(255,255,255,.55);}
+  .ante-row .ante-v{color:#ffffff;text-shadow:0 0 28px rgba(255,255,255,.52);}
+
+  .t-num{text-shadow:0 0 46px rgba(255,255,255,.3), 0 3px 14px rgba(0,0,0,.55);}
+  .t-num.warn{text-shadow:0 0 54px rgba(255,255,255,.62);}
+
+  .m-track{background:rgba(255,255,255,.1);}
+  .m-track i{background:linear-gradient(90deg,rgba(224,227,233,.7),#ffffff);box-shadow:0 0 12px rgba(255,255,255,.6);}
+  .t-track{background:rgba(255,255,255,.09);}
+  .t-track i{background:linear-gradient(90deg,rgba(224,227,233,.6),#ffffff);box-shadow:0 0 16px rgba(255,255,255,.6);}
+
+  .start-btn{color:#0a0a0c;
+    background:linear-gradient(180deg,#ffffff,#eef0f4 46%,#c9ccd2 72%,#9b9fa7);
+    box-shadow:0 12px 34px -10px rgba(255,255,255,.5), inset 0 1px 0 rgba(255,255,255,.95);}
+  .btn.solid{background:linear-gradient(180deg,#ffffff,#eef0f4 55%,#8e929a);color:#0a0a0c;}
+
+  .pr-row.t1 .r{background:linear-gradient(160deg,#ffffff,#e9eaf0 52%,#c2c6ce 82%,#a8acb4);
+    box-shadow:0 0 16px rgba(255,255,255,.55), inset 0 1px 0 rgba(255,255,255,.8);}
+  .pr-row.t2 .r{background:linear-gradient(160deg,#f7f8fb,#d0d3da 58%,#a4a8b0);
+    box-shadow:0 0 12px rgba(255,255,255,.35), inset 0 1px 0 rgba(255,255,255,.7);}
+  .pr-row.t3 .r{background:linear-gradient(160deg,#fdfdfe,#d6d8de 58%,#afb3bb);
+    box-shadow:0 0 12px rgba(255,255,255,.3), inset 0 1px 0 rgba(255,255,255,.7);}
+  .pr-row.t1::before{box-shadow:0 0 12px rgba(255,255,255,.9);}
+
+  /* === 设置编辑器：左「盲注」收紧 / 右「奖励」卡片化、名次更醒目 === */
+  .blind-editor .ed-row{padding:5px 10px;}
+  .prize-editor .ed-row{
+    margin:7px 0 0;padding:11px 12px;
+    border:1px solid rgba(255,255,255,.08);border-radius:10px;
+    background:linear-gradient(135deg,rgba(255,255,255,.05),rgba(255,255,255,.015));
+    box-shadow:0 6px 16px -10px rgba(0,0,0,.6);
+  }
+  .prize-editor .ed-head{border-bottom:none;margin-bottom:2px;}
+  .prize-editor .ed-row input:first-child{font-size:15px;font-weight:800;color:#fff;}
+  .prize-editor .ed-row input:nth-child(2){font-weight:700;color:#fff;}
+  .prize-editor .ed-row.fresh{
+    background:linear-gradient(135deg,rgba(255,255,255,.1),rgba(255,255,255,.028));
+    border-color:rgba(255,255,255,.3);}
+
+  /* ===== 大屏·左右栏精调（覆盖） ===== */
+  /* 「比赛详情」整块抬头字号加大（本身可被设置面板的字号项覆盖） */
+  .grid > .panel:first-child .ptitle .zh{font-size:17.5px;}
+  .grid > .panel:first-child .ptitle .en{font-size:12px;}
+
+  /* --- 左栏：呼出步进器时腾空间（收起英文后缀），数值字号恒定不跳动 --- */
+  body.show-cursor .grid > .panel:first-child .row .k em{display:none;}
+  body.show-cursor .grid > .panel:first-child .row .stepper{margin-left:auto;}
+  body.show-cursor .grid > .panel:first-child .row .v{min-width:96px;}
+
+  /* --- 右栏：名次独立卡片、加高、间隔加大、四列清晰 --- */
+  .pr-head{
+    --m:38px;
+    display:grid;grid-template-columns:var(--m) minmax(0,1fr) 64px 54px;
+    column-gap:10px;align-items:center;
+    padding:0 10px;margin-bottom:8px;
+    font-size:14.5px;letter-spacing:.18em;color:#a6acb8;font-weight:700;
+    text-transform:uppercase;text-indent:.2em;}
+  .pr-head>span:first-child{text-align:center;}
+  .pr-head>span:nth-child(3),.pr-head>span:nth-child(4){text-align:right;}
+
+  .prize-body{flex:1 1 auto;justify-content:flex-start;gap:11px;padding:4px 0;}
+  .pr-row{
+    --m:38px;height:88px;
+    /* 名次多时（动态奖励追加）允许压扁到 min-height，避免出现半截卡片 */
+    flex:0 1 auto;min-height:62px;
+    grid-template-columns:var(--m) minmax(0,1fr) 64px 54px;
+    column-gap:10px;padding:0 10px;
+    border-radius:12px;border:1px solid rgba(255,255,255,.1);
+    background:linear-gradient(135deg,rgba(255,255,255,.055),rgba(255,255,255,.012));
+    box-shadow:0 10px 24px -14px rgba(0,0,0,.75);}
+  .pr-row .r{width:var(--m);height:var(--m);font-size:25px;}
+  /* 非数字名次（如「参赛」）用两字排版，字号收小避免撑破圆标 */
+  .pr-row .r.sm{font-size:15px;letter-spacing:0;line-height:1.05;white-space:nowrap;}
+  .pr-row .nm{font-size:24px;font-weight:800;color:#ffffff;}
+  .pr-row .nm em{color:#a6adb8;font-size:.68em;margin-left:0;display:block;margin-top:2px;}
+  /* 「占池 %」用绝对字号：nm 各档字号不同（24/21/28），若用 em 会跟着放大导致冠军那行明显偏大 */
+  .pr-row .nm em.pct{color:#e8bd66;font-size:15px;line-height:1.15;font-weight:800;
+    letter-spacing:.02em;font-variant-numeric:tabular-nums;}
+  .pr-row .nm.sm{font-size:21px;letter-spacing:-.01em;}
+  .pr-row.t1 .nm.sm{font-size:24px;}
+  .pr-row .tk{font-size:30px;color:#ffffff;font-weight:800;
+    text-shadow:0 0 14px rgba(255,255,255,.25);}
+  .pr-row .pt{font-size:28px;color:#ffffff;font-weight:700;}
+  .pr-row .u{color:#a6adb8;font-size:.55em;font-weight:600;}
+  .pr-row.t1{height:98px;flex:0 0 auto;border-color:rgba(255,255,255,.24);
+    background:linear-gradient(135deg,rgba(255,255,255,.13),rgba(255,255,255,.025) 60%);
+    box-shadow:0 12px 32px -14px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.16);}
+  .pr-row.t1 .nm{font-size:28px;}
+  .pr-row.t1 .tk{font-size:34px;}
+
+  /* --- 动态奖励：状态条 + 动态名次标记 --- */
+  .dyn-strip{flex:0 0 auto;display:none;flex-direction:column;gap:3px;
+    margin:7.56px 0 5.4px;
+    padding:6.48px 10.8px;border-radius:9px;
+    font-size:13.5px;color:#a8b0bf;letter-spacing:.01em;
+    border:1px dashed rgba(255,255,255,.16);background:rgba(255,255,255,.03);}
+  .dyn-strip .ds-k{display:flex;align-items:center;gap:6px;font-weight:800;color:#b9c2d2;line-height:1.2;}
+  .dyn-strip .ds-k i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.35);flex:0 0 auto;}
+  .dyn-strip .ds-k b{color:#e3e8f2;}
+  .dyn-strip .ds-v{display:block;font-size:.9em;color:#98a1b1;line-height:1.4;word-break:break-word;}
+  .dyn-strip b{font-weight:800;font-variant-numeric:tabular-nums;}
+  .dyn-strip.on{color:#ffeec2;border-style:solid;border-color:rgba(230,200,132,.55);
+    background:linear-gradient(90deg,rgba(230,200,132,.18),rgba(230,200,132,.035));
+    box-shadow:0 0 22px -10px rgba(230,200,132,.8);}
+  .dyn-strip.on .ds-k{color:#ffeec2;}
+  .dyn-strip.on .ds-k b{color:#fff8e2;}
+  .dyn-strip.on .ds-k i{background:var(--gold-l);box-shadow:0 0 10px rgba(230,200,132,.95);animation:blip 1.6s infinite;}
+  .dyn-strip.on .ds-v{color:#f2dfae;}
+  .dyn-strip.on .ds-v b{color:#fff;} 
+
+  .pr-row.dyn{border-color:rgba(230,200,132,.34);
+    background:linear-gradient(135deg,rgba(230,200,132,.11),rgba(230,200,132,.02));}
+  /* 名次多时收紧右栏：先压缩赛程环，仍放不下再隐藏赛程块 */
+  .panel.crowded .sched{gap:7px;padding-top:9px;margin-top:8px;}
+  .panel.crowded .sched-bar{height:14px;border-radius:7px;}
+  .panel.crowded .sched-pct{font-size:21px;}
+  .panel.tight .sched{display:none;}
+
+  /* --- 赛程进度固定到右栏最底部，下边不留空 --- */
+  .sched{margin-top:auto;flex:0 0 auto;min-height:0;}
+  .sched-title,.sched-bar,.sched-foot{flex:0 0 auto;}
+
+  /* ===== 多配色主题（设置内可自选，CSS 变量驱动） ===== */
+  [data-theme="gold"]{
+    --gold:#e4c184;--gold-l:#f6e7c0;--gold-d:#8c6a2d;--green:#e6c88a;--violet:#d9cfae;--cyan:#f0e6cf;
+    --bg-gl1:rgba(255,215,150,.10);--bg-gl2:rgba(230,200,132,.05);--bg-gl3:rgba(255,225,170,.05);
+    --bg-g1:#171007;--bg-g2:#120c05;--bg-g3:#0c0803;--bg-g4:#070503;
+    --felt-a:rgba(74,48,14,.70);--felt-b:rgba(24,15,5,.93);
+    --felt-glow:rgba(240,200,130,.05);
+    --panel-line:rgba(246,214,150,.6);
+    --logo-a:#6b4716;--logo-b:#201205;--logo-glow:rgba(246,214,150,.30);
+    --c-a:rgba(246,214,150,.14);--c-b:rgba(240,200,130,.08);
+    --c-c:rgba(60,40,12,.70);--c-d:rgba(20,12,4,.93);--c-border:rgba(246,214,150,.4);
+    --c-glow1:rgba(255,235,190,.10);--c-glow2:rgba(90,60,15,.30);
+    --zh:#f2e6c8;--strong:#fff6e5;--kv:#cbb892;
+  }
+  [data-theme="jade"]{
+    --gold:#62cf9f;--gold-l:#a9efcf;--gold-d:#1c7c52;--green:#66d6a4;--violet:#cfd6e0;--cyan:#9fe6d2;
+    --bg-gl1:rgba(110,214,165,.09);--bg-gl2:rgba(40,120,80,.06);--bg-gl3:rgba(150,230,190,.05);
+    --bg-g1:#0d1d13;--bg-g2:#091710;--bg-g3:#060f0a;--bg-g4:#040a07;
+    --felt-a:rgba(22,78,50,.70);--felt-b:rgba(6,22,13,.92);
+    --felt-glow:rgba(120,220,175,.06);
+    --panel-line:rgba(140,225,185,.5);
+    --logo-a:#23875a;--logo-b:#062318;--logo-glow:rgba(140,225,185,.30);
+    --c-a:rgba(140,225,185,.14);--c-b:rgba(120,220,175,.12);
+    --c-c:rgba(18,66,42,.70);--c-d:rgba(4,16,9,.92);--c-border:rgba(140,225,185,.32);
+    --c-glow1:rgba(220,255,235,.09);--c-glow2:rgba(20,90,50,.38);
+    --zh:#d4f6e2;--strong:#fbfff9;--kv:#9cc8ae;
+  }
+  [data-theme="sapphire"]{
+    --gold:#6fc2ff;--gold-l:#c6e7ff;--gold-d:#1569ac;--green:#62c7ff;--violet:#c9d3ea;--cyan:#94d0ff;
+    --bg-gl1:rgba(120,200,255,.10);--bg-gl2:rgba(50,130,210,.06);--bg-gl3:rgba(0,210,255,.06);
+    --bg-g1:#0a1425;--bg-g2:#070f1f;--bg-g3:#050a16;--bg-g4:#030710;
+    --felt-a:rgba(14,52,96,.70);--felt-b:rgba(4,13,28,.92);
+    --felt-glow:rgba(0,185,255,.06);
+    --panel-line:rgba(110,200,255,.5);
+    --logo-a:#15557f;--logo-b:#041d30;--logo-glow:rgba(0,210,255,.28);
+    --c-a:rgba(120,200,255,.16);--c-b:rgba(0,185,255,.13);
+    --c-c:rgba(12,44,84,.70);--c-d:rgba(3,9,22,.92);--c-border:rgba(120,200,255,.36);
+    --c-glow1:rgba(200,240,255,.10);--c-glow2:rgba(15,50,110,.38);
+    --zh:#d9ecff;--strong:#f0f9ff;--kv:#9cc2e0;
+  }
+  [data-theme="ruby"]{
+    --gold:#ef7c86;--gold-l:#ffc0c6;--gold-d:#8e2c34;--green:#ff9aa2;--violet:#e8b6cf;--cyan:#ffc9c6;
+    --bg-gl1:rgba(255,140,150,.10);--bg-gl2:rgba(190,55,70,.06);--bg-gl3:rgba(255,180,185,.05);
+    --bg-g1:#241116;--bg-g2:#1b0c10;--bg-g3:#120708;--bg-g4:#0a0405;
+    --felt-a:rgba(104,30,42,.70);--felt-b:rgba(32,9,13,.92);
+    --felt-glow:rgba(255,120,140,.05);
+    --panel-line:rgba(255,155,165,.5);
+    --logo-a:#8a2736;--logo-b:#2c080e;--logo-glow:rgba(255,150,160,.26);
+    --c-a:rgba(255,150,160,.14);--c-b:rgba(255,120,140,.10);
+    --c-c:rgba(96,28,38,.70);--c-d:rgba(30,8,12,.92);--c-border:rgba(255,155,165,.34);
+    --c-glow1:rgba(255,210,215,.10);--c-glow2:rgba(110,25,40,.38);
+    --zh:#ffdde2;--strong:#fff6f6;--kv:#d9a2ab;
+  }
+  [data-theme="violet"]{
+    --gold:#b98cf0;--gold-l:#e3ccff;--gold-d:#6a3da6;--green:#c09bff;--violet:#cf9eff;--cyan:#d3c6ff;
+    --bg-gl1:rgba(200,160,255,.10);--bg-gl2:rgba(130,80,210,.06);--bg-gl3:rgba(210,170,255,.05);
+    --bg-g1:#1c1125;--bg-g2:#150d1c;--bg-g3:#0e0815;--bg-g4:#07040d;
+    --felt-a:rgba(70,26,120,.70);--felt-b:rgba(18,6,32,.92);
+    --felt-glow:rgba(190,140,255,.06);
+    --panel-line:rgba(200,160,255,.5);
+    --logo-a:#6a2f9e;--logo-b:#1c0828;--logo-glow:rgba(200,150,255,.28);
+    --c-a:rgba(205,165,255,.16);--c-b:rgba(190,140,255,.12);
+    --c-c:rgba(60,22,100,.70);--c-d:rgba(16,6,30,.92);--c-border:rgba(200,160,255,.34);
+    --c-glow1:rgba(230,215,255,.10);--c-glow2:rgba(50,20,100,.38);
+    --zh:#e9ddff;--strong:#fdfbff;--kv:#b9abdc;
+  }
+
+  .theme-row .theme-label{font-size:12px;color:#dde5f2;font-weight:600;letter-spacing:.05em;margin-bottom:8px;}
+  .theme-opts{display:flex;flex-wrap:wrap;gap:8px;}
+  .swatch{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:8px;cursor:pointer;
+    border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);transition:.18s;}
+  .swatch:hover{border-color:rgba(255,255,255,.35);}
+  .swatch .sw-chip{width:16px;height:16px;border-radius:50%;
+    box-shadow:0 0 0 2px rgba(0,0,0,.4),0 0 12px -2px currentColor;}
+  .swatch .sw-name{font-size:11px;color:#dde5f2;letter-spacing:.05em;}
+  .swatch.sel{border-color:var(--gold);
+    background:color-mix(in srgb,var(--gold) 12%, transparent);}
+  .swatch.sel .sw-name{color:#fff;font-weight:700;}
+
+  /* 兜底：控制台若被 fixed 定位算到视口外，强制贴底居中（transform 仍由 .show 控制） */
+  body.bar-pinned .ctrlbar{
+    left:50%;right:auto;top:auto;
+    bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:65;}
+
+  /* ================= 触屏 / 小屏 优化 ================= */
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+  body{touch-action:manipulation;-webkit-tap-highlight-color:transparent;overscroll-behavior:none;}
+
+  @media (hover:none), (max-width:820px){
+    /* 移动端 GPU 昂贵：关掉毛玻璃与混合模式噪点层，帧率优先 */
+    .panel,.ctrlbar,.modal-mask,.hint,.modal,.fs-prompt{
+      backdrop-filter:none !important;-webkit-backdrop-filter:none !important;}
+    body::after{display:none;}
+    body::before{filter:none;opacity:.5;}
+    .b-num.bb{animation:none !important;}
+    .panel{box-shadow:0 18px 40px -22px #000, inset 0 1px 0 rgba(255,255,255,.12);}
+    .center{box-shadow:0 20px 44px -24px #000, inset 0 1px 0 rgba(255,255,255,.12);}
+
+    /* 控制台：单行贴合底边，尽量不压住中间倒计时 */
+    .ctrlbar{left:50%;bottom:calc(6px + env(safe-area-inset-bottom,0px));
+      width:max-content;max-width:97vw;flex-wrap:wrap;justify-content:center;gap:3px;padding:4px 5px;border-radius:10px;
+      box-shadow:0 12px 28px rgba(0,0,0,.7);}
+    .btn{padding:5px 8px;font-size:11px;gap:3px;min-height:28px;border-radius:7px;letter-spacing:.02em;}
+    .btn .ico{font-size:11px;}
+    .ctrl-sep{display:none;}
+    .hint{bottom:calc(10px + env(safe-area-inset-bottom,0px));font-size:9.5px;padding:6px 12px;}
+
+    /* 设置弹窗：手机全宽、按钮易点 */
+    .modal{width:96vw;max-height:92dvh;padding:18px 15px;border-radius:14px;}
+    .modal h2{font-size:16px;}
+    .row2,.row3,.row4{grid-template-columns:1fr 1fr;gap:10px;}
+    .dyn-grid{flex-direction:column;gap:10px;}
+    .modal-actions{gap:8px;}
+    .btn.lg{flex:1 1 auto;justify-content:center;}
+    .prize-editor .ed-head,.prize-editor .ed-row{grid-template-columns:46px minmax(0,1fr) 44px 44px 30px 24px;gap:5px;}
+
+    /* 输入框 16px：避免 iOS 聚焦时自动放大页面 */
+    .field input,.editor .ed-row input{font-size:16px;}
+  }
+
+  /* 触屏设备：轻点即出控制台，步进器随控制台一起显示 */
+  /* 触屏无 hover：轻点后步进器同样随控制台出现（样式见上方 show-cursor 规则） */
+
+  /* 横屏手机 / 矮窗口：弹窗上下留白收紧，把高度让给表格与预览 */
+  @media (max-height:520px){
+    .modal{padding:14px 16px;max-height:94dvh;}
+    .modal h2{font-size:15px;margin-bottom:3px;}
+    .modal .sub{margin-bottom:12px;}
+    .modal-actions{margin-top:12px;}
+  }
+</style>
+</head>
+<body>
+<!-- 等比缩放画布：不同设备只缩放这一层，内部 1920×1080 尺寸/字号永不改变 -->
+<div id="vp"><div id="stage">
+<div class="app">
+
+  <!-- Header -->
+  <div class="topbar">
+    <div class="brand">
+      <div class="logo"><i>♠</i></div>
+      <div class="brand-txt">
+        <h1 id="hTitle">三角咀算力实验室</h1>
+        <div class="sub" id="hSub">ZHONGKE POKER CLUB · TOURNAMENT SCOREBOARD</div>
+      </div>
+    </div>
+    <div class="clock">
+      <div class="time" id="clock">00:00:00</div>
+      <div class="date" id="date">—</div>
+    </div>
+  </div>
+
+  <div class="grid">
+
+    <!-- ================= LEFT ================= -->
+    <div class="panel">
+      <div class="ptitle"><span class="dot"></span><span class="zh">比赛详情</span><span class="en">Tournament</span><span class="bar"></span></div>
+
+      <div class="tour-name" id="tourName">深筹冠军邀请赛</div>
+      <div class="tour-tags" id="tourTag"><span class="tour-tag">DEEP STACK · FREEZEOUT</span></div>
+
+      <div class="rows">
+        <div class="row hero">
+          <span class="k">参赛人数</span>
+          <span class="v"><span id="sPlayers">10</span><small>人</small></span>
+          <span class="stepper">
+            <button class="stp-btn" data-act="playersMinus" title="减少参赛人数">−</button>
+            <button class="stp-btn" data-act="playersPlus" title="增加参赛人数">＋</button>
+          </span>
+        </div>
+        <div class="row sub">
+          <span class="k">总筹码</span>
+          <span class="v" id="sPool">300,000</span>
+        </div>
+        <div class="row sub">
+          <span class="k">平均筹码</span>
+          <span class="v" id="sAvg">30,000</span>
+        </div>
+        <div class="row sub">
+          <span class="k">初始筹码</span>
+          <span class="v" id="iStart">30,000</span>
+        </div>
+        <div class="row">
+          <span class="k">重购<em>Rebuy</em></span>
+          <span class="v"><span id="iRebuyVal">0</span><small>次</small></span>
+          <span class="stepper">
+            <button class="stp-btn" data-act="rebuyMinus" title="重购 -1">−</button>
+            <button class="stp-btn" data-act="rebuyPlus" title="重购 +1">＋</button>
+          </span>
+        </div>
+        <div class="row">
+          <span class="k">买入<em>Buy-in</em></span>
+          <span class="v"><span id="iBuyin">2</span><small>张</small></span>
+          <span class="stepper">
+            <button class="stp-btn" data-act="buyinMinus" title="买入 -1">−</button>
+            <button class="stp-btn" data-act="buyinPlus" title="买入 +1">＋</button>
+          </span>
+        </div>
+        <div class="row">
+          <span class="k">剩余选手<em>Left</em></span>
+          <span class="v"><span id="iAliveVal">10</span><small>人</small></span>
+          <span class="stepper">
+            <button class="stp-btn" data-act="aliveMinus" title="剩余 -1">−</button>
+            <button class="stp-btn" data-act="alivePlus" title="剩余 +1">＋</button>
+          </span>
+        </div>
+      </div>
+
+      <div class="meter">
+        <div class="m-head"><span class="t">奖励圈<em>ITM</em></span><span class="n" id="itmLeft">—</span></div>
+        <div class="m-track"><i id="itmBar"></i></div>
+        <div class="m-foot"><span>奖励圈 <b id="itmCount">3</b> 人</span><span>剩余 <b id="itmAlive">10</b> 人</span></div>
+      </div>
+    </div>
+
+    <!-- ================= CENTER ================= -->
+    <div class="panel center">
+      <span class="corner tl"></span><span class="corner tr"></span>
+      <span class="corner bl"></span><span class="corner br"></span>
+
+      <div class="alert-ribbon" id="alertRibbon"><i></i>即将升盲注 · NEXT LEVEL SOON</div>
+
+      <div class="c-inner">
+        <div class="c-lv">
+          <span class="k">LEVEL</span>
+          <span class="n" id="levelBadge">01</span>
+        </div>
+
+        <div class="blind-band">
+          <div class="blinds" id="blinds">
+            <div class="b-col">
+              <span id="sb" class="b-num sb">100</span>
+              <span class="b-cap sb">SB</span>
+            </div>
+            <div class="b-div">/</div>
+            <div class="b-col">
+              <span id="bb" class="b-num bb">200</span>
+              <span class="b-cap bb">BB</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="ante-row">
+          <span class="ante-k">ANTE</span>
+          <span class="ante-v" id="ante">200</span>
+        </div>
+
+        <div class="tblock">
+          <div class="t-label" id="timerLabel">等待开始 · Press Start</div>
+          <div class="t-num idle" id="timer">20:00</div>
+          <div class="t-track"><i id="prog"></i></div>
+        </div>
+
+        <div class="start-slot">
+          <button class="start-btn" id="btnStart">▶ 开始比赛</button>
+        </div>
+
+        <div class="next-line">
+          <span class="nl-k">下一级别</span>
+          <span class="nl-v" id="nextLevel">200 / 400</span>
+          <span class="nl-a" id="nextAnte">ANTE 400</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= RIGHT ================= -->
+    <div class="panel" id="prizePanel">
+      <div class="ptitle"><span class="dot"></span><span class="zh">奖励结构</span><span class="en">Prize</span><span class="bar"></span></div>
+
+      <div class="prize-sum">
+        <div class="ps"><span class="v" id="totTickets">0</span><span class="k">总门票</span></div>
+        <span class="ps-sep"></span>
+        <div class="ps"><span class="v violet" id="totPoints">0</span><span class="k">总积分</span></div>
+      </div>
+
+      <div class="dyn-strip" id="dynStrip" style="display:none">
+        <span class="ds-k"><i></i>动态奖励 <b id="dynState">未触发</b><span id="dynTier"></span></span>
+        <span class="ds-v" id="dynStripTxt"></span>
+      </div>
+
+      <div class="pr-head"><span>名次</span><span>名称</span><span>门票</span><span>积分</span></div>
+
+      <div class="prize-body" id="prizeList"></div>
+
+      <div class="sched">
+        <div class="sched-title">
+          <span class="t">赛程进度<em>Schedule</em></span>
+          <span class="sched-pct"><b id="schedPct">0</b><span>%</span></span>
+        </div>
+        <div class="sched-bar"><i id="schedBar"></i></div>
+        <div class="sched-foot"><span>已进行 <b id="schedElapsed">0m</b></span><span>预计 <b id="schedTotal">0m</b></span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- 颁奖特效层（在画布内，随大屏等比缩放，保证任何设备观感一致） -->
+<div id="finale">
+  <div class="fin-rays"></div>
+  <div class="fin-glow"></div>
+  <canvas id="fxCanvas"></canvas>
+  <div class="fin-close" id="finClose" title="返回大屏">×</div>
+  <div class="fin-inner">
+    <div class="fin-eyebrow">TOURNAMENT COMPLETE</div>
+    <div class="fin-title">赛事圆满结束</div>
+    <div class="fin-sub" id="finSub">THANK YOU FOR PLAYING</div>
+    <div class="podium" id="podium"></div>
+    <div class="fin-foot">
+      <div class="btn" id="finBack">返回大屏</div>
+      <div class="btn solid" id="finRestart"><span class="ico">↺</span>开启新赛事</div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /#stage -->
+</div><!-- /#vp -->
+
+<!-- hint -->
+<div class="hint" id="hint">轻点屏幕 · 呼出控制台</div>
+
+<!-- control bar -->
+<div class="ctrlbar" id="ctrlbar">
+  <div class="btn primary" id="btnPlay" title="开始 / 暂停"><span class="ico">▶</span><span id="playTxt">开始比赛</span></div>
+  <div class="btn" id="btnPrev" title="上一级别"><span class="ico">⏮</span>上一级别</div>
+  <div class="btn" id="btnNext" title="下一级别"><span class="ico">⏭</span>下一级别</div>
+  <div class="ctrl-sep"></div>
+  <div class="btn" id="btnMinus" title="本级别时间 -60 秒">− 60s</div>
+  <div class="btn" id="btnPlus" title="本级别时间 +60 秒">+ 60s</div>
+  <div class="ctrl-sep"></div>
+  <div class="btn" id="btnSound" title="提示音 / 语音开关"><span class="ico" id="soundIco">♪</span><span id="soundTxt">音效开</span></div>
+  <div class="btn" id="btnSettings" title="盲注结构 / 初始筹码 / 每级时长 / 奖励"><span class="ico">⚙</span>设置</div>
+  <div class="btn" id="btnFull" title="全屏投屏"><span class="ico">⛶</span>全屏</div>
+  <div class="ctrl-sep"></div>
+  <div class="btn danger" id="btnFinish" title="结束比赛并进入颁奖"><span class="ico">♛</span><span id="finishTxt">结束比赛</span></div>
+</div>
+
+<!-- settings modal -->
+<div class="modal-mask" id="modalMask">
+  <div class="modal">
+    <span class="close" id="modalClose">×</span>
+    <h2>赛事设置</h2>
+    <div class="sub">Settings · Blinds / Stack / Prize</div>
+
+    <div class="field"><label>主标题 Title（大屏顶部）</label><input id="setTitle" type="text"></div>
+    <div class="field"><label>副标题 Subtitle（标题下方小字）</label><input id="setSub" type="text"></div>
+    <div class="row2">
+      <div class="field"><label>赛事名称</label><input id="setName" type="text"></div>
+      <div class="field"><label>赛事标签（多个用逗号 / 、分隔）</label><input id="setTag" type="text"></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>赛事名称字号 px（留空 / 0 = 自动 22px）</label><input id="setNameSize" type="number" min="0" max="34"></div>
+      <div class="field"><label>赛事标签字号 px（留空 / 0 = 自动 13px）</label><input id="setTagSize" type="number" min="0" max="24"></div>
+    </div>
+    <div class="field"><label>赛事标签颜色 Tag Color（单个标签想不同色 → 写成 <b>标签@#色号</b>，如 MTT@#e8bd66）</label>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input id="setTagColor" type="color" style="flex:0 0 64px;padding:2px">
+        <div class="btn" id="setTagColorReset" style="flex:0 0 auto;justify-content:center">默认色</div>
+        <span id="tagColorNote" style="flex:1 1 auto;font-size:11px;color:var(--faint);letter-spacing:.08em">#dfe2e9</span>
+      </div>
+    </div>
+    <div class="row4">
+      <div class="field"><label>选手 Entrants</label><input id="setPlayers" type="number" min="1"></div>
+      <div class="field"><label>初始筹码 Stack</label><input id="setStart" type="number" min="1"></div>
+      <div class="field"><label>奖励圈 ITM</label><input id="setItm" type="number" min="1"></div>
+      <div class="field"><label>每级默认分钟</label><input id="setMin" type="number" min="1"></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>Rebuy 重购（次）</label><input id="setRebuy" type="number" min="0"></div>
+      <div class="field"><label>Buy-in 买入（门票）</label><input id="setBuyin" type="number" min="0"></div>
+    </div>
+
+    <div class="field theme-row">
+      <div class="theme-label">配色主题 · Theme</div>
+      <div class="theme-opts" id="themeOpts"></div>
+    </div>
+
+    <div class="sec-title collapsible" id="blindToggle">
+      <span>盲注结构 Blinds</span>
+      <span class="sec-tools">
+        <button class="mini-btn" id="btnResetBlinds">↺ 恢复默认盲注</button>
+        <span class="chev" id="blindChev">展开 ▼</span>
+      </span>
+    </div>
+    <div id="blindPanel" class="hide">
+      <div class="editor blind-editor">
+        <div class="ed-head"><div>#</div><div>SB</div><div>BB</div><div>Ante</div><div>Min</div><div></div></div>
+        <div id="beRows"></div>
+      </div>
+      <div class="add-row">
+        <button class="btn" id="addLevel"><span class="ico">＋</span>添加级别</button>
+      </div>
+
+      <div class="bulk-time">
+        <div class="bulk-title">批量设置级别时长</div>
+        <div class="row3">
+          <div class="field"><label>前 N 级</label><input id="setBulkN" type="number" min="0" value="6"></div>
+          <div class="field"><label>这些级每级 / 分钟</label><input id="setBulkA" type="number" min="1" value="20"></div>
+          <div class="field"><label>其后每级 / 分钟</label><input id="setBulkB" type="number" min="1" value="15"></div>
+        </div>
+        <div class="bulk-tip">例：前 6 级每级 20 分钟、其后每级 15 分钟 → 点「套用时长」批量生效；也可在上表逐级单独改。</div>
+        <div class="row2" style="margin-bottom:12px">
+          <div class="btn" id="btnBulkTime" style="justify-content:center">套用时长</div>
+          <div class="btn" id="btnBulkAll" style="justify-content:center">全部级别统一</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec-title">奖励结构 Prize（名次 / 名称 / 门票 / 积分）</div>
+    <div class="editor prize-editor">
+      <div class="ed-head"><div>Rank</div><div>Name</div><div>Ticket</div><div>Points</div><div>Add</div><div></div></div>
+      <div id="peRows"></div>
+    </div>
+    <div class="add-row">
+      <button class="btn" id="addPrize"><span class="ico">＋</span>添加名次</button>
+      <button class="btn" id="addReward"><span class="ico">＋</span>添加奖励</button>
+    </div>
+    <div class="prize-tip">「添加奖励」＝ 定位到最高名次（冠军）行的「门票」框<b>直接填写追加值（不新增行）</b>；大屏按<b>同名次合并</b>、数值自动累加，与门票 / 积分展示一致。</div>
+
+    <div class="sec-title">动态奖励 Dynamic Reward（达到门槛才触发）</div>
+    <div class="dyn-box">
+      <label class="dyn-sw"><input type="checkbox" id="dynOn"><span>启用动态奖励</span><em>达到门槛后按下方设定发放；<b>不到门槛仍发大屏固定奖励</b></em></label>
+
+      <div class="seg dyn-seg" id="dynRewardSeg">
+        <button type="button" data-v="pool">按奖池比例</button>
+        <button type="button" data-v="table">按人数查表</button>
+      </div>
+
+      <div class="dyn-grid dyn-gap">
+        <div class="field"><label>触发条件</label>
+          <select id="dynMode">
+            <option value="players">① 报名人数</option>
+            <option value="tickets">② 总票数（报名 + 重购）× 买入</option>
+            <option value="manual">③ 固定奖池（手填票数）</option>
+          </select>
+        </div>
+        <div class="field" id="dynPctWrap"><label>奖池比例 x%（100 = 全额）</label><input id="dynPct" type="number" min="1" max="300" step="1"></div>
+        <div class="field" id="dynMinWrap"><label>新增名次保底（票）</label><input id="dynMin" type="number" min="1" max="10" step="1"></div>
+      </div>
+      <div class="dyn-off" id="dynFundWrap">
+        <div class="field dyn-gap"><label>奖池基数（票）· 条件③ 手填</label><input id="dynFund" type="number" min="0" step="1"></div>
+      </div>
+
+      <div class="dyn-live dyn-gap" id="dynLive">—</div>
+
+      <div id="dynTierWrap">
+        <div class="dyn-sub" id="dynTierHint">① 触发阶梯：达到门槛用哪一档（取已满足的最高一档，不累加）</div>
+        <div class="editor dyn-editor">
+          <div class="ed-head"><div id="dynAtHead">门槛（人）</div><div>奖励名次数</div><div></div></div>
+          <div id="dynRows"></div>
+        </div>
+        <div class="add-row"><button class="btn" id="addTier"><span class="ico">＋</span>添加阶梯</button></div>
+      </div>
+
+      <div class="dyn-off" id="dynTableWrap">
+        <div class="dyn-sub">② 奖励表（按人数查表，表里写多少发多少，人数涨奖励跟着涨）</div>
+        <div class="dyn-gen">
+          <label>起始</label><input id="genFrom" type="number" min="1" step="1" value="9">
+          <label>结束</label><input id="genTo" type="number" min="1" step="1" value="24">
+          <label>步长</label><input id="genStep" type="number" min="1" max="20" step="1" value="1">
+          <button class="btn gen-btn" id="genFill"><span class="ico">⚡</span>按比例填表</button>
+        </div>
+        <div class="dyn-tbl-wrap"><div class="dyn-tbl" id="dynTbl"></div></div>
+        <div class="add-row">
+          <button class="btn" id="addTblRow"><span class="ico">＋</span>添加档位</button>
+          <button class="btn" id="addTblCol"><span class="ico">＋</span>添加名次</button>
+          <button class="btn" id="delTblCol"><span class="ico">－</span>删末名次</button>
+          <button class="btn" id="dynResetTbl"><span class="ico">⟲</span>示例表</button>
+        </div>
+        <div class="dyn-sum" id="dynTblSum">—</div>
+      </div>
+
+      <div id="dynShareWrap">
+        <div class="dyn-sub">② 增量分配（只分「奖池 − 保底」这部分，第 1 行 = 冠军）</div>
+        <div class="seg" id="dynShareSeg">
+          <button type="button" data-v="pct">按比例</button>
+          <button type="button" data-v="even">平均</button>
+          <button type="button" data-v="curve">递减</button>
+        </div>
+        <div class="dyn-off" id="dynCurveWrap">
+          <div class="field dyn-gap"><label>递减强度 %（越大冠军越集中）</label><input id="dynDecay" type="number" min="0" max="95" step="5"></div>
+        </div>
+        <div class="editor dyn-split" id="dynSplitTbl">
+          <div class="ed-head"><div>名次</div><div>占比 %</div><div>积分</div><div></div></div>
+          <div id="dynSplitRows"></div>
+        </div>
+        <div class="add-row">
+          <button class="btn" id="addSplit"><span class="ico">＋</span>添加名次</button>
+          <button class="btn" id="dynResetSplit"><span class="ico">⟲</span>默认比例</button>
+        </div>
+        <div class="dyn-sum" id="dynSplitSum">合计 —</div>
+      </div>
+
+      <div class="prize-tip" id="dynTipPool">
+        <b>奖池 P</b> = 基数 × x%（基数 = 报名×买入 / 总票数×买入 / 手填）　<b>保底 B</b> = 固定奖励 + 新增名次 × 保底票<br>
+        <b>增量 R</b> = P − B，按分配方式分给各名次；<b>门票</b> = 固定门票 + 份额（<b>最低 1 票</b>），<b>积分</b> = max(固定积分, 比例积分)<br>
+        <b>P &lt; B</b> → 本档不生效，按固定奖励发（只加奖，绝不减奖）· 比例合计 ≠ 100% 自动归一化
+      </div>
+      <div class="prize-tip dyn-off" id="dynTipTable">
+        <b>触发后</b>：按当前<span id="dynTipUnit">报名人数</span>取<b>已满足的最高一行</b>，表里每个名次填多少就发多少<br>
+        <b>不再与固定奖励取较高值</b>（表说了算）· <b>积分</b>沿用固定奖励 / 比例表里该名次的积分 · 参赛奖励照发<br>
+        「按比例填表」= 门槛 × 列头比例，<b>向上取整且最低 1 票</b>，填完仍可逐格手改 —— 改完就与比例无关<br>
+        想让某档不低于平时固定奖励，把那一格填到 ≥ 固定奖励即可（低于时下方会提示）
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <div class="btn" id="btnDefaults"><span class="ico">⟲</span>恢复默认</div>
+      <div class="btn" id="btnReset"><span class="ico">↺</span>重置到第 1 级</div>
+      <div class="btn solid lg" id="btnApply">应用设置</div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- 配置区 ---------- */
+const CONFIG = {
+  title: "三角咀算力实验室",
+  subtitle: "SANJIAOJU POKER CLUB · TOURNAMENT SCOREBOARD",
+  tourName: "三角咀常规日赛",
+  tourTag: "DEEP STACK · FREEZEOUT",
+  tagColor: "#dfe2e9",          /* 赛事标签色（单独可配，不随主题变） */
+  tourNameSize: 0,              /* 赛事名称字号 px，0 = 自动 */
+  tourTagSize: 0,               /* 赛事标签字号 px，0 = 自动 */
+  players: 10,
+  alive: 10,
+  startStack: 30000,
+  itmCount: 3,
+  rebuy: 0,
+  buyInTickets: 2,
+  sound: true,
+  voice: true,
+  levelMin: 20,
+  bulkTime: { n:6, a:20, b:15 },
+
+  // 盲注结构：[小盲, 大盲, 前注, 时长(分钟)]
+  blinds: [
+    [100,   200,   200,   20],
+    [200,   400,   400,   20],
+    [300,   600,   600,   20],
+    [400,   800,   800,   20],
+    [500,   1000,  1000,  20],
+    [600,   1200,  1200,  20],
+    [800,   1600,  1600,  20],
+    [1000,  2000,  2000,  20],
+    [1500,  3000,  3000,  20],
+    [2000,  4000,  4000,  20],
+    [3000,  6000,  6000,  20],
+    [4000,  8000,  8000,  20],
+    [5000,  10000, 10000, 20],
+    [6000,  12000, 12000, 20],
+    [8000,  16000, 16000, 20],
+    [10000, 20000, 20000, 20],
+    [20000, 40000, 40000, 20],
+    [40000, 80000, 80000, 20],
+    [60000, 120000,120000,20],
+    [80000, 160000,160000,20],
+  ],
+
+  // 奖励结构（门票 + 积分）；同一 rank 可有多条 → 大屏自动合并累加
+  prizes: [
+    { rank:"1",    label:"冠军",    tickets:4, points:15, top:1 },
+    { rank:"2",    label:"亚军",    tickets:3, points:10, top:2 },
+    { rank:"3",    label:"季军",    tickets:4, points:8,  top:3 },
+    { rank:"参赛", label:"参赛奖励", tickets:2, points:0,  entry:true },
+  ],
+
+  /* 动态奖励：达门槛才触发，同一档位只取一个，不累加。两种取奖励方式：
+     reward pool  奖池 = 基数 × x%，保底 + 增量按 share 分（比例 / 平均 / 递减）
+            table 按门槛查表：每行一个门槛，行内直接写各名次门票，人数涨奖励跟着涨
+     mode   players 报名人数 | tickets 总票数 | manual 手填奖池（仅 pool）
+     tiers  pool：门槛 + 该档名次数 · table：门槛取自 table.rows
+     minTicket pool：新增名次保底票数（≥1，任何名次都不会是 0 票）
+     table  cols 名次列数 · rows[{at, tk[]}] · pct[] 仅用于「按比例填表」批量生成 */
+  dynamic: {
+    v: 6,
+    enabled: false,
+    reward: 'pool',
+    mode: 'players',
+    pct: 100,
+    fund: 0,
+    share: 'pct',
+    decay: 45,
+    minTicket: 1,
+    tiers: [
+      { at: 20, ranks: 4 },
+      { at: 30, ranks: 6 },
+      { at: 40, ranks: 8 },
+    ],
+    /* 增量分配比例：合计恒按 100 归一化，填整数就够了；名次数超过行数时多出的名次只拿保底 */
+    split: [
+      { pct: 45, pts: 15 },
+      { pct: 25, pts: 10 },
+      { pct: 12, pts: 8 },
+      { pct: 8,  pts: 6 },
+      { pct: 5,  pts: 4 },
+      { pct: 3,  pts: 3 },
+      { pct: 1,  pts: 2 },
+      { pct: 1,  pts: 1 },
+    ],
+    table: {
+      cols: 3,
+      pct: [72, 36, 25],
+      rows: [
+        { at: 9,  tk: [7, 4, 3] },  { at: 10, tk: [8, 4, 3] },
+        { at: 11, tk: [8, 4, 3] },  { at: 12, tk: [9, 5, 3] },
+        { at: 13, tk: [10, 5, 4] }, { at: 14, tk: [11, 6, 4] },
+        { at: 15, tk: [11, 6, 4] }, { at: 16, tk: [12, 6, 4] },
+        { at: 17, tk: [13, 7, 5] }, { at: 18, tk: [13, 7, 5] },
+        { at: 19, tk: [14, 7, 5] }, { at: 20, tk: [15, 8, 5] },
+        { at: 21, tk: [16, 8, 6] }, { at: 22, tk: [16, 8, 6] },
+        { at: 23, tk: [17, 9, 6] }, { at: 24, tk: [18, 9, 6] },
+      ],
+    },
+  },
+};
+
+const DEFAULTS = JSON.parse(JSON.stringify(CONFIG));
+
+/* 赛事标签默认色 + 颜色合法性校验（写进样式前必须过一遍，防止脏值破坏 CSS） */
+const TAG_DEFAULT_COLOR = '#dfe2e9';
+function isColor(c){
+  c = String(c == null ? '' : c).trim();
+  return /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(c)
+      || /^rgba?\(\s*[\d.%\s,/]+\)$/i.test(c);
+}
+/* 用户可编辑文本写进 innerHTML / 属性值前统一转义（防标签被打断 / 注入） */
+const ESC_MAP = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ESC_MAP[m]);
+const pad2 = n => String(n).padStart(2,'0');
+const szPx = v => { const n = parseInt(v) || 0; return n > 0 ? n + 'px' : ''; };  // 0/空 → 空串（回落 CSS 默认）
+const clampNum = (v, lo, hi, dflt) => {
+  const n = parseInt(v, 10);
+  return isNaN(n) ? dflt : Math.min(hi, Math.max(lo, n));
+};
+
+/* ---------- 运行状态 ---------- */
+const state = { level:0, remaining:CONFIG.blinds[0][3]*60, paused:false, started:false, finished:false };
+const $ = id => document.getElementById(id);
+
+/* ---------- 持久化 ---------- */
+const STORAGE_KEY = 'poker_scoreboard_v5';
+const OLD_KEYS = ['poker_scoreboard_v4','poker_scoreboard_v3'];
+let _saveSnap = '';                      // 上次写入的序列化结果：内容没变就不重复写 localStorage
+function saveAll(){
+  try{
+    const s = JSON.stringify({
+      v:5,
+      config: CONFIG,
+      state:{ level:state.level, remaining:state.remaining, paused:state.paused, started:state.started, finished:!!state.finished }
+    });
+    if(s === _saveSnap) return;
+    _saveSnap = s;
+    localStorage.setItem(STORAGE_KEY, s);
+  }catch(e){}
+}
+function loadAll(){
+  try{
+    let raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw){ for(const k of OLD_KEYS){ raw = localStorage.getItem(k); if(raw) break; } }
+    if(!raw) return false;
+    const d = JSON.parse(raw);
+    if(!d || !d.config) return false;
+    if(Array.isArray(d.config.blinds) && d.config.blinds.length && Array.isArray(d.config.prizes)){
+      // 白名单合并：旧存档里已移除的字段不会污染当前配置
+      Object.keys(d.config).forEach(k=>{ if(k in DEFAULTS) CONFIG[k] = d.config[k]; });
+    }
+    if(d.state){
+      state.level = Math.min(Math.max(0, d.state.level|0), CONFIG.blinds.length-1);
+      state.remaining = (typeof d.state.remaining==='number') ? d.state.remaining : curBlind()[3]*60;
+      state.paused = !!d.state.paused;
+      state.started = !!d.state.started;
+      state.finished = !!d.state.finished;
+    }
+    return true;
+  }catch(e){ return false; }
+}
+function clearStorage(){
+  _saveSnap = '';
+  try{ localStorage.removeItem(STORAGE_KEY); OLD_KEYS.forEach(k=>localStorage.removeItem(k)); }catch(e){}
+}
+
+/* ---------- 音频引擎 ---------- */
+let soundOn = CONFIG.sound !== false;
+let audioCtx = null, master = null;
+function ensureAudio(){
+  if(!audioCtx){
+    try{
+      audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+      master = audioCtx.createGain();
+      master.gain.value = 0.9;
+      master.connect(audioCtx.destination);
+    }catch(e){}
+  }
+  if(audioCtx && audioCtx.state==='suspended') audioCtx.resume();
+}
+function tone(freq, dur, opt){
+  if(!soundOn || !audioCtx) return;
+  opt = opt || {};
+  const t0 = audioCtx.currentTime + (opt.delay||0);
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = opt.type || 'sine';
+  o.frequency.setValueAtTime(freq, t0);
+  if(opt.to) o.frequency.exponentialRampToValueAtTime(opt.to, t0+dur);
+  const vol = (opt.vol==null ? .16 : opt.vol);
+  g.gain.setValueAtTime(.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + Math.min(.025, dur*.25));
+  g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+  o.connect(g); g.connect(master);
+  o.start(t0); o.stop(t0 + dur + .03);
+}
+function chime(freqs, gap, dur, vol){
+  freqs.forEach((f,i)=>{
+    tone(f, dur||.5, { delay:i*(gap||.09), type:'sine', vol:vol==null?.15:vol });
+    tone(f*2, (dur||.5)*.55, { delay:i*(gap||.09), type:'sine', vol:(vol==null?.15:vol)*.3 });
+  });
+}
+function announce(text){
+  if(!soundOn || CONFIG.voice===false) return;
+  if(!('speechSynthesis' in window)) return;
+  try{
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'zh-CN'; u.rate = 1.0; u.pitch = 1; u.volume = 1;
+    window.speechSynthesis.speak(u);
+  }catch(e){}
+}
+/* ---- 各场景音效 ---- */
+function sfxStart(){                                   // 开赛
+  [523,659,784,1047].forEach((f,i)=> tone(f,.34,{delay:i*.11,type:'triangle',vol:.15}));
+  setTimeout(()=>chime([1047,1319],.1,.7,.1), 480);
+}
+function sfxFiveMin(){ chime([587,880],.16,.36,.13); }  // 剩 5 分钟
+function sfxThreeMin(){ chime([659,880],.14,.32,.11); } // 剩 3 分钟
+function sfxOneMin(){                                   // 剩 1 分钟（三连提醒）
+  chime([880,1174],.14,.4,.17);
+  setTimeout(()=>{ chime([880,1174],.14,.4,.15); }, 620);
+}
+function sfxThirty(){ chime([1047],0,.24,.15); }        // 剩 30 秒
+function sfxTickFinal(rem){                             // 最后 5 秒逐秒
+  const step = 5 - rem;
+  tone(760 + step*70, .1, { type:'square', vol:.1 });
+}
+function sfxLevelUp(){
+  [523,659,784,1047].forEach((f,i)=> tone(f,.46,{delay:i*.1,type:'triangle',vol:.15}));
+  setTimeout(()=>{ tone(1568,.6,{type:'sine',vol:.08}); tone(1047,.6,{type:'sine',vol:.09}); }, 430);
+}
+function sfxPause(){ tone(520,.1,{type:'sine',vol:.09}); tone(392,.12,{delay:.07,type:'sine',vol:.08}); }
+function sfxResume(){ tone(392,.1,{type:'sine',vol:.08}); tone(587,.12,{delay:.07,type:'sine',vol:.09}); }
+function sfxFinish(){
+  [523,659,784,1047,1319].forEach((f,i)=> tone(f,.6,{delay:i*.12,type:'triangle',vol:.15}));
+  setTimeout(()=>{ chime([1047,1319,1568],.12,.9,.1); }, 800);
+}
+
+/* ---------- 派生数据 / 左栏 ---------- */
+function renderDerived(plan){
+  plan = plan || dynPlan();
+  const pool = (CONFIG.players + CONFIG.rebuy) * CONFIG.startStack;
+  const avg = CONFIG.alive>0 ? Math.round(pool / CONFIG.alive) : 0;
+  $('hTitle').textContent = CONFIG.title;
+  $('hSub').textContent = CONFIG.subtitle || '';
+  const tn = $('tourName');
+  tn.textContent = CONFIG.tourName;
+  tn.style.setProperty('--namesz', szPx(CONFIG.tourNameSize));   // 0/空 → 默认字号
+  // 标签：逗号/分号/、分隔；单个标签可写「文字@#色号」单独上色
+  const tags=(CONFIG.tourTag||'').split(/[,;|、]/).map(s=>s.trim()).filter(Boolean).map(s=>{
+    const i=s.lastIndexOf('@');
+    if(i>0){ const c=s.slice(i+1).trim(); if(isColor(c)) return { t:s.slice(0,i).trim(), c:c }; }
+    return { t:s, c:'' };
+  }).filter(x=>x.t);
+  const tg=$('tourTag');
+  tg.style.setProperty('--tagsz', szPx(CONFIG.tourTagSize));
+  if(tags.length){
+    tg.style.display='flex';
+    tg.style.setProperty('--tagc', isColor(CONFIG.tagColor) ? CONFIG.tagColor : TAG_DEFAULT_COLOR);
+    tg.innerHTML=tags.map(x=>`<span class="tour-tag"${x.c?` style="--tagc:${x.c}"`:''}>${esc(x.t)}</span>`).join('');
+  }
+  else tg.style.display='none';
+  $('sPlayers').textContent = CONFIG.players;
+  $('sPool').textContent = pool.toLocaleString();
+  $('sAvg').textContent = avg.toLocaleString();
+  $('iStart').textContent = CONFIG.startStack.toLocaleString();
+  $('iBuyin').textContent = CONFIG.buyInTickets;
+  $('iRebuyVal').textContent = CONFIG.rebuy;
+  $('iAliveVal').textContent = CONFIG.alive;
+  const itm = plan.on ? plan.n : Math.max(0, CONFIG.itmCount||0);
+  $('itmCount').textContent = itm;
+  $('itmAlive').textContent = CONFIG.alive;
+
+  // 奖励圈进度：还需淘汰多少人进圈（动态奖励触发后名次变多，奖励圈同步放宽）
+  const needBust = Math.max(1, CONFIG.players - itm);
+  const busted = Math.max(0, CONFIG.players - CONFIG.alive);
+  if(CONFIG.alive <= itm){
+    $('itmBar').style.width = '100%';
+    $('itmLeft').textContent = '已进入奖励圈';
+  } else {
+    $('itmBar').style.width = Math.min(100, Math.round(busted/needBust*100)) + '%';
+    $('itmLeft').textContent = '还差 ' + (CONFIG.alive - itm) + ' 人';
+  }
+  renderSchedule();
+}
+
+/* ---------- 奖励结构（同名次合并） ---------- */
+const CROWN_SVG = '<svg viewBox="0 0 24 18" class="crown" aria-hidden="true"><path d="M1 17 L3.2 3.6 L7.6 8.4 L12 .8 L16.4 8.4 L20.8 3.6 L23 17 Z" fill="currentColor"/><rect x="2.4" y="17.6" width="19.2" height="1.6" rx=".8" fill="currentColor" opacity=".75"/></svg>';
+
+/* =========================================================
+   动态奖励 v6
+   门槛 → 档位 → 奖励 一条链路，全部由 dynCalc 一次算出
+   两种取奖励方式：按奖池比例算 / 按门槛查表；未达门槛就是固定奖励池
+   ========================================================= */
+const DYN_V = 6;
+const DYN_MODES = ['players', 'tickets', 'manual'];
+const DYN_SHARES = ['pct', 'even', 'curve'];
+const DYN_REWARDS = ['pool', 'table'];
+const RANK_LABEL = {1:'冠军',2:'亚军',3:'季军'};
+function rankLabel(n){ return RANK_LABEL[n] || ('第' + n + '名'); }
+const intOr = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(v) || 0)));
+
+/* 读取并就地纠正配置：非法值统一夹回合法区间，后续计算不再重复防御 */
+function dynCfg(){
+  const D = DEFAULTS.dynamic;
+  const d = (CONFIG.dynamic && typeof CONFIG.dynamic === 'object')
+    ? CONFIG.dynamic : (CONFIG.dynamic = JSON.parse(JSON.stringify(D)));
+  if(!Array.isArray(d.tiers) || !d.tiers.length) d.tiers = JSON.parse(JSON.stringify(D.tiers));
+  if(!Array.isArray(d.split) || !d.split.length) d.split = JSON.parse(JSON.stringify(D.split));
+  if(DYN_MODES.indexOf(d.mode) < 0) d.mode = 'players';
+  if(DYN_SHARES.indexOf(d.share) < 0) d.share = 'pct';
+  if(DYN_REWARDS.indexOf(d.reward) < 0) d.reward = 'pool';
+  // 查表只在读取时兜底结构，不在输入过程中改写行 —— 否则边打字边被"纠正"会丢焦点
+  const DT = D.table;
+  if(!d.table || typeof d.table !== 'object') d.table = JSON.parse(JSON.stringify(DT));
+  if(!Array.isArray(d.table.rows) || !d.table.rows.length) d.table.rows = JSON.parse(JSON.stringify(DT.rows));
+  if(!Array.isArray(d.table.pct)) d.table.pct = DT.pct.slice();
+  d.table.cols = intOr(d.table.cols, 1, 12);
+  d.pct = intOr(d.pct, 0, 300);
+  d.fund = intOr(d.fund, 0, 999999);
+  d.decay = intOr(d.decay, 0, 95);
+  d.minTicket = intOr(d.minTicket, 1, 10);      // 奖励票数下限 1，任何名次都不会是 0 票
+  // v1 的 ranks 记的是「追加个数」，一次性换算成名次总数
+  if(!(d.v >= 2)){
+    let mx = 0;
+    (CONFIG.prizes || []).forEach(p=>{ const n = p.entry ? 0 : (parseInt(p.rank) || 0); if(n > mx) mx = n; });
+    d.tiers.forEach(t=>{ t.ranks = Math.max(1, mx + (parseInt(t.ranks) || 0)); });
+  }
+  if(!(d.v >= 6)) delete d.fixed;      // v5 → v6：固定奖励明细已取消，顺手从旧存档里清掉
+  d.v = DYN_V;
+  return d;
+}
+
+/* ---- 固定奖励表：按名次汇总 1..k；参赛类（entry / 非数字名次）单独记账 ---- */
+function fixedTable(){
+  const fTk = [0], fPt = [0];
+  let entryTk = 0, entryPt = 0, k = 0, total = 0;
+  (CONFIG.prizes||[]).forEach(p=>{
+    const tk = Math.max(0, Math.round(Number(p.tickets)||0));
+    const pt = Math.max(0, Math.round(Number(p.points)||0));
+    total += tk;
+    const n = p.entry ? 0 : (parseInt(p.rank)||0);
+    if(n > 0){
+      fTk[n] = (fTk[n]||0) + tk;
+      fPt[n] = (fPt[n]||0) + pt;
+      if(n > k) k = n;
+    }else{
+      entryTk += tk; entryPt += pt;
+    }
+  });
+  for(let i=1;i<=k;i++){ fTk[i] = fTk[i]||0; fPt[i] = fPt[i]||0; }
+  return { fTk, fPt, k, entryTk, entryPt, total };
+}
+
+/* ---- 名次数 n + 各名次保底门票 + 保底合计 B ----
+   固定名次沿用固定表门票，新增名次按 minTicket 保底；两者都不低于 1 票，
+   B = 各名次保底之和 + 参赛奖励（所以任何名次都不会出现 0 票） */
+function dynFloor(ranks, F, minTk){
+  F = F || fixedTable();
+  const mt = Math.max(1, minTk != null ? minTk : (dynCfg().minTicket || 1));
+  const n = Math.max(1, Math.min(30, Math.max(parseInt(ranks) || 1, F.k)));
+  const floor = [0];
+  let B = F.entryTk;
+  for(let i = 1; i <= n; i++){ floor[i] = Math.max(1, i <= F.k ? F.fTk[i] : mt); B += floor[i]; }
+  return { F, n, floor, B };
+}
+
+/* 已满足的最高一档（不累加） */
+function dynTierFor(m){
+  let best = null, bestAt = -1;
+  dynCfg().tiers.forEach(t=>{
+    const at = Number(t.at) || 0;
+    if(at > 0 && m >= at && at >= bestAt){ best = t; bestAt = at; }
+  });
+  return best;
+}
+/* 所有门槛值：查表模式取表内各行，其余取阶梯表 —— 提示"差多少"时两种模式共用 */
+function dynAts(){
+  const d = dynCfg();
+  const src = d.reward === 'table' ? (d.table.rows || []) : (d.tiers || []);
+  return src.map(x => Number(x.at) || 0).filter(v => v > 0);
+}
+/* 还没达到的最近一档（提示「差多少」用） */
+function dynNext(m){
+  let nx = Infinity;
+  dynAts().forEach(v => { if(v > m && v < nx) nx = v; });
+  return nx === Infinity ? null : { at: nx };
+}
+
+/* ---- 增量 R 分给 n 个名次：pct 按比例表（全 0 则平均）· even 平均 · curve 几何递减
+   各自向下取整，余数从冠军起逐个补 1 —— 分完总额恒等于 R ---- */
+function splitShares(R, n, mode, decay){
+  const out = new Array(n + 1).fill(0);
+  if(R <= 0 || n < 1) return out;
+  const sp = dynCfg().split;
+  const w = new Array(n + 1).fill(1);
+  if(mode === 'pct'){
+    for(let i = 1; i <= n; i++) w[i] = Math.max(0, Number((sp[i-1] || {}).pct) || 0);
+  }else if(mode === 'curve'){
+    const keep = 1 - Math.min(95, Math.max(0, decay != null ? decay : (dynCfg().decay || 0))) / 100;
+    for(let i = 1; i <= n; i++) w[i] = Math.pow(keep, i - 1);
+  }
+  let sum = 0;
+  for(let i = 1; i <= n; i++) sum += w[i];
+  if(sum <= 0){ w.fill(1); sum = n; }        // 比例一个都没填 → 平均分
+  let used = 0;
+  for(let i = 1; i <= n; i++){ out[i] = Math.floor(R * w[i] / sum); used += out[i]; }
+  for(let rest = R - used, i = 1; rest > 0; rest--, i = i % n + 1) out[i]++;
+  return out;
+}
+
+/* ---- 一次算出全部结果：大屏与设置面板预览共用这一段，两处永远一致 ----
+   pool  P = 基数 × x%，B = 保底合计，R = P − B（P < B → 本档不生效，按固定奖励发）
+   table 按门槛查表，行内门票照发 —— 人数涨，奖励跟着涨 */
+function dynCalc(o){
+  o = o || {};
+  const d = dynCfg();
+  const rw = o.reward || d.reward;
+  const reward = DYN_REWARDS.indexOf(rw) >= 0 ? rw : 'pool';
+  // 不走奖池的模式里，条件③（手填奖池）没有意义 → 一律按报名人数判定
+  const mode = (reward !== 'pool' && (o.mode || d.mode) === 'manual') ? 'players' : (o.mode || d.mode);
+  const pct  = Math.min(300, Math.max(0, o.pct != null ? o.pct : d.pct));
+  const players = Math.max(0, o.players != null ? o.players : (parseInt(CONFIG.players) || 0));
+  const r = {
+    reward, mode, pct, unit: mode === 'tickets' ? '票' : '人', fixed: fixedTable(), on: false,
+    base: 0, metric: 0, pool: 0, tier: null, n: 0, B: 0, inc: 0, minPct: 0, rows: null, reason: '',
+  };
+
+  // base 奖池基数（票）· metric 用于比门槛（票数模式下即基数；其余模式按报名人数）
+  if(mode === 'manual'){
+    r.base = Math.max(0, o.fund != null ? o.fund : d.fund);
+    r.metric = players;
+  }else if(mode === 'tickets'){
+    r.base = (players + Math.max(0, CONFIG.rebuy || 0)) * Math.max(0, CONFIG.buyInTickets || 0);
+    r.metric = r.base;
+  }else{
+    r.base = players * Math.max(0, CONFIG.buyInTickets || 0);
+    r.metric = players;
+  }
+  r.pool = Math.round(r.base * pct / 100);
+
+  if(!(o.enabled != null ? o.enabled : d.enabled)){ r.reason = 'off'; return r; }
+  if(reward === 'pool' && r.base <= 0){ r.reason = 'nobase'; return r; }
+
+  const F = r.fixed;
+  const rows = [];
+
+  /* 查表：取「已满足的最高一行」，行内门票照发（表说了算，不再和固定奖励取较高值，
+     否则表里写 3 票、固定奖励 4 票就会被顶成 4 票，表就不作数了） */
+  if(reward === 'table'){
+    const T = d.table, n = T.cols;
+    let best = null, bestAt = -1;
+    (T.rows || []).forEach(x=>{
+      const at = Number(x.at) || 0;
+      if(at > 0 && r.metric >= at && at >= bestAt){ best = x; bestAt = at; }
+    });
+    r.tier = best ? { at: bestAt } : null;
+    if(!best){ r.reason = 'below'; return r; }
+    r.n = n;
+    let total = F.entryTk;
+    for(let i = 1; i <= n; i++){
+      const raw = (best.tk || [])[i-1];
+      // 缺格按 1 票补齐（不会出现 0 票名次）；明确填 0 才作 0
+      const tk = raw == null ? 1 : Math.max(0, Math.round(Number(raw) || 0));
+      total += tk;
+      rows.push({
+        rank: String(i), label: rankLabel(i), top: i, dyn: true, tickets: tk,
+        // 积分沿用固定奖励与比例表里较高的一档（表只写门票，积分不在这里重复填）
+        points: Math.max(i <= F.k ? F.fPt[i] : 0, Math.max(0, parseInt((d.split[i-1] || {}).pts) || 0)),
+      });
+    }
+    if(F.entryTk || F.entryPt) rows.push({ rank:'参赛', label:'参赛奖励', tickets:F.entryTk, points:F.entryPt, entry:true });
+    rows.forEach(x=>{ if(!x.entry) x.pct = Math.round(x.tickets / Math.max(1, total) * 1000) / 10; });
+    r.on = true; r.reason = 'on'; r.pool = total; r.rows = rows;
+    return r;
+  }
+
+  const tier = dynTierFor(r.metric);
+  r.tier = tier;
+  if(!tier){ r.reason = 'below'; return r; }
+
+  const { n, floor, B } = dynFloor(tier.ranks, F, o.minTicket != null ? o.minTicket : d.minTicket);
+  r.n = n; r.B = B;
+
+  r.minPct = Math.ceil(B * 100 / r.base);      // 用乘法算，避免 14/50*100 的浮点误差多进 1
+  if(r.pool < B){ r.reason = 'short'; r.gap = B - r.pool; return r; }
+
+  const inc = splitShares(r.pool - B, n, d.share, o.decay != null ? o.decay : d.decay);
+  for(let i = 1; i <= n; i++){
+    const tk = Math.max(1, floor[i] + inc[i]);   // 兜底 1 票：比例再小也不会出现 0 票奖励
+    rows.push({
+      rank: String(i), label: rankLabel(i), top: i, dyn: true, tickets: tk,
+      points: Math.max(i <= F.k ? F.fPt[i] : 0, Math.max(0, parseInt((d.split[i-1] || {}).pts) || 0)),
+      pct: Math.round(tk / Math.max(1, r.pool) * 1000) / 10,   // 占池比例（展示）
+    });
+  }
+  if(F.entryTk || F.entryPt) rows.push({ rank:'参赛', label:'参赛奖励', tickets:F.entryTk, points:F.entryPt, entry:true });
+  r.on = true; r.reason = 'on'; r.inc = r.pool - B; r.rows = rows;
+  return r;
+}
+function dynPlan(){ return dynCalc(); }
+
+function prizesOf(plan){
+  return (plan && plan.on) ? plan.rows : (CONFIG.prizes||[]).map(p=>Object.assign({}, p));
+}
+
+/* 一次刷新：先算触发结果，再更新左栏 + 右栏（两侧共用同一个 plan，零重复计算） */
+function refresh(){
+  const plan = dynPlan();
+  renderDerived(plan);
+  renderPrizes(plan);
+}
+
+function groupPrizes(list){
+  const map = new Map();
+  (Array.isArray(list) ? list : []).forEach(p=>{
+    const key = String(p.rank==null?'':p.rank).trim() || '—';
+    if(!map.has(key)){
+      map.set(key, { rank:key, names:[], tickets:0, points:0, top:0, entry:false, dyn:false, pct:null });
+    }
+    const g = map.get(key);
+    const nm = (p.label||'').trim();
+    if(nm) g.names.push(nm);
+    g.tickets += (p.tickets||0);
+    g.points  += (p.points||0);
+    if(p.top) g.top = p.top;
+    if(p.entry) g.entry = true;
+    if(p.dyn) g.dyn = true;
+    if(p.pct != null) g.pct = p.pct;
+  });
+  return Array.from(map.values());
+}
+
+/* 右栏动态奖励状态条（纯展示，数值全部取自 plan） */
+function renderDynStrip(plan){
+  const el = $('dynStrip'); if(!el) return;
+  if(plan.reason === 'off'){ el.style.display = 'none'; el.classList.remove('on'); return; }
+  el.style.display = 'flex';
+  el.classList.toggle('on', plan.on);
+  const u = plan.unit, st = $('dynState'), tier = $('dynTier'), txt = $('dynStripTxt');
+
+  if(plan.on && plan.reward === 'table'){
+    st.textContent = '已触发';
+    tier.textContent = '· ' + plan.tier.at + u + '档';
+    const head = plan.rows.filter(x=> !x.entry).slice(0, 3)
+      .map(x=> rankLabel(x.top) + ' <b>' + x.tickets + '</b>').join(' · ');
+    txt.innerHTML = head + ' 票 · 合计 <b>' + plan.pool + '</b> 票 · 分 <b>' + plan.n + '</b> 个名次';
+  }else if(plan.on){
+    st.textContent = '已触发';
+    tier.textContent = '· ' + plan.tier.at + u + '档';
+    txt.innerHTML = '保底 <b>' + plan.B + '</b> + 增量 <b>' + plan.inc
+      + '</b> = <b>' + plan.pool + '</b> 票 · 分 <b>' + plan.n + '</b> 个名次';
+  }else if(plan.reason === 'nobase'){
+    st.textContent = '未生效'; tier.textContent = '';
+    txt.innerHTML = (plan.mode === 'manual' ? '奖池基数' : '买入门票')
+      + '为 <b>0</b> → 奖池恒为 <b>0</b> 票 · 按固定奖励发放';
+  }else if(plan.reason === 'short'){
+    st.textContent = '未生效';
+    tier.textContent = '· ' + plan.tier.at + u + '档';
+    txt.innerHTML = '奖池 <b>' + plan.pool + '</b> 票 &lt; 保底 <b>' + plan.B
+      + '</b> 票 → 按固定奖励发放（x% 提到 <b>' + plan.minPct + '%</b> 生效）';
+  }else{
+    st.textContent = '未触发'; tier.textContent = '';
+    const nx = dynNext(plan.metric);
+    txt.innerHTML = nx
+      ? '当前 <b>' + plan.metric + u + '</b>，差 <b>' + (nx.at - plan.metric) + u + '</b> 到 ' + nx.at + u + ' 档 · 按固定奖励池'
+      : '当前 <b>' + plan.metric + u + '</b> · 按固定奖励池';
+  }
+}
+
+let _prizeRows = -1;      // 上次渲染的行数，用于跳过重复的溢出测量
+function renderPrizes(plan){
+  plan = plan || dynPlan();               // 一次算出触发结果，下面全部复用
+  const list = $('prizeList');
+  const prizes = prizesOf(plan);
+  let tk = 0, pt = 0;
+  prizes.forEach(p=>{ tk += (p.tickets||0); pt += (p.points||0); });
+  $('totTickets').textContent = tk;
+  $('totPoints').textContent = pt;
+  renderDynStrip(plan);
+
+  const groups = groupPrizes(prizes);
+  if(!groups.length){ list.innerHTML = ''; return; }
+
+  // 冠军：优先 top===1，否则 rank==='1'，否则第一条非参赛
+  const champ = groups.find(g=>g.top===1)
+             || groups.find(g=>g.rank==='1')
+             || groups.find(g=>!g.entry)
+             || null;
+  const normals = groups.filter(g=>g!==champ && !g.entry).sort((a,b)=>(a.top||99)-(b.top||99));
+  const entries = groups.filter(g=>g!==champ && g.entry);
+  const ordered = [champ].concat(normals, entries).filter(Boolean);
+
+  // 一次性拼好整段 HTML 再写入：13 行只需 1 次解析，比逐行 createElement 快一倍多
+  let html = '';
+  ordered.forEach(g=>{
+    const cls = 'pr-row' + (g===champ ? ' t1' : '')
+      + (g.top===2 ? ' t2' : (g.top===3 ? ' t3' : ''))
+      + (g.entry ? ' entry' : '') + (g.dyn ? ' dyn' : '');
+    const extra = g.names.slice(1).join(' · ');
+    const nmTxt = g.names[0] || ('第'+g.rank+'名');
+    const smCls = nmTxt.length > 2 ? ' sm' : '';
+    // 动态行：名称下方显示该名次占奖池的比例（不再重复标「动态」，状态条已说明）
+    const sub = (g.dyn && g.pct != null)
+      ? '<em class="pct">占池 ' + (Math.round(g.pct*10)/10) + '%</em>'
+      : (extra ? '<em>＋'+esc(extra)+'</em>' : '');
+    html += '<div class="' + cls + '">'
+      + '<span class="r' + (/^\d+$/.test(String(g.rank)) ? '' : ' sm') + '">' + esc(g.rank) + '</span>'
+      + '<div class="nm-wrap"><span class="nm' + smCls + '">' + esc(nmTxt) + sub + '</span></div>'
+      + '<span class="tk">' + g.tickets + '<i class="u">票</i></span>'
+      + '<span class="pt">' + g.points + '<i class="u">分</i></span>'
+      + '</div>';
+  });
+  list.innerHTML = html;
+
+  // 行高自适应：名次少时自动变高填满，多时压到 min-height 再滚动；只在行数变化时测一次 scrollHeight
+  const pnl = $('prizePanel');
+  if(pnl && ordered.length !== _prizeRows){
+    _prizeRows = ordered.length;
+    pnl.classList.toggle('crowded', ordered.length > 6);
+    pnl.classList.remove('tight');
+    if(ordered.length > 6 && list.scrollHeight > list.clientHeight + 2) pnl.classList.add('tight');
+  }
+}
+
+/* ---------- 级别渲染 ---------- */
+/* 当前级别数据：state.level 越界时自动夹回 [0, len-1]（删级别 / 载入旧数据都不会取到 undefined） */
+function curBlind(){
+  const b = CONFIG.blinds;
+  if(state.level > b.length-1) state.level = b.length-1;
+  if(state.level < 0) state.level = 0;
+  return b[state.level];
+}
+function renderLevel(){
+  const [sb, bb, ante] = curBlind();
+  $('levelBadge').textContent = pad2(state.level+1);
+  $('sb').textContent = sb;
+  $('bb').textContent = bb;
+  $('ante').textContent = ante>0 ? ante : '—';
+
+  const nb = CONFIG.blinds[state.level+1];
+  $('nextLevel').textContent = nb ? (nb[0] + ' / ' + nb[1]) : '—';
+  $('nextAnte').textContent  = nb ? ('ANTE ' + nb[2]) : '已是最后一级别';
+  fitBlinds();
+}
+
+/* ---- 盲注数字自适应：以画布内可用宽度为基准，只在必要时小幅收缩，避免逐级变小 ---- */
+const _mc = document.createElement('canvas').getContext('2d');
+const FIT_REF = 200, FIT_GAP = 0.36;   // 测量用字号 / 斜杠两侧间隙（em）
+let _fitRaf = null, _fitFam = '', _fitCapH = 0, _fitSize = 0;
+function fitBlinds(){
+  cancelAnimationFrame(_fitRaf);
+  _fitRaf = requestAnimationFrame(()=>{
+    const row = $('blinds'); if(!row) return;
+    const band = row.parentElement;
+    const availW = (band.clientWidth || 0) - 6;
+    const availH = band.clientHeight || 0;
+    if(availW <= 0 || availH <= 0) return;
+
+    const sbEl = $('sb'), bbEl = $('bb');
+    // 字体名 / 小标签高度是常量，只读一次（getComputedStyle 会强制样式重算，很贵）
+    if(!_fitFam) _fitFam = getComputedStyle(sbEl).fontFamily;
+    if(!_fitCapH){
+      const capEl = row.querySelector('.b-cap');
+      // 没量到真实高度（首屏被颁奖层盖住会为 0）就不缓存，否则字号会算大
+      if(capEl && capEl.offsetHeight > 0)
+        _fitCapH = capEl.offsetHeight + (parseFloat(getComputedStyle(capEl).marginTop) || 0);
+    }
+    const capH = _fitCapH || 34;
+    _mc.font = '700 ' + FIT_REF + 'px ' + _fitFam;
+    const needPerPx = (_mc.measureText(sbEl.textContent).width + _mc.measureText(bbEl.textContent).width) / FIT_REF;
+
+    // 基准字号只由「画布内」的盲注带决定；掺入 window.innerWidth 会让手机上的大屏缩水
+    const base = Math.max(40, Math.min((availH - capH) * 0.97, 202));
+    // 能放下就不缩，放不下才按宽度收
+    const fitW = (availW * 0.97) / Math.max(0.5, needPerPx + FIT_GAP);
+    const size = Math.max(26, Math.min(base, fitW));
+
+    // 字号没变就不写样式：否则 resize 每帧都让整块画布重排一次
+    if(Math.abs(size - _fitSize) < 0.05) return;
+    _fitSize = size;
+    row.style.setProperty('--bn', size.toFixed(1) + 'px');
+  });
+}
+window.addEventListener('resize', fitBlinds);
+
+/* ---------- 计时 / 赛程 ---------- */
+function levelDuration(){ return curBlind()[3]*60; }
+
+/* 计时显示：数字每秒必须刷新；其余（状态文案/类名/按钮/告警条）只在「状态档位」变化时写 DOM */
+let _timerSig = null;
+function renderTimer(){
+  const total = levelDuration();
+  const rem = Math.max(0, state.remaining);
+  const idle = !state.started || state.finished;
+  const danger = !idle && !state.paused && rem>0 && rem<=5;
+  const warn = !idle && !state.paused && rem>0 && rem<=60 && !danger;
+
+  const t = $('timer');
+  t.textContent = pad2(Math.floor(rem/60)) + ':' + pad2(rem%60);
+  $('prog').style.width = (total>0 ? Math.min(100,(1 - rem/total)*100) : 0) + '%';
+
+  const sig = (idle?'i':state.paused?'p':'r') + (danger?'D':warn?'W':'-') + (state.finished?'F':'');
+  if(sig !== _timerSig){
+    _timerSig = sig;
+    t.classList.toggle('idle', !state.started && !state.finished);
+    t.classList.toggle('warn', warn);
+    t.classList.toggle('danger', danger);
+
+    const lbl = $('timerLabel');
+    lbl.classList.toggle('warn', warn);
+    lbl.classList.toggle('danger', danger);
+    lbl.textContent = state.finished ? '赛事结束 · Tournament Complete'
+                    : !state.started ? '等待开始 · Press Start'
+                    : state.paused ? '已暂停 · Paused'
+                    : danger ? '最后时刻 · Final Countdown'
+                    : warn  ? '即将升盲注 · Level Ending'
+                    : '本级别剩余 · Time Remaining';
+
+    // 顶部告警条（最后 1 分钟）
+    $('alertRibbon').classList.toggle('show', warn || danger);
+    updatePlayBtn();
+    updateStartBtn();
+  }
+  renderSchedule();
+}
+
+/* 赛程进度：算完先比对显示值，没变化就不碰 DOM（原本每秒重写 4 个节点） */
+let _schedSig = null;
+function renderSchedule(){
+  const blinds = CONFIG.blinds;
+  if(!blinds.length) return;
+  let totalSec = 0;
+  for(let i=0;i<blinds.length;i++) totalSec += blinds[i][3]*60;
+  let doneSec = 0;
+  for(let i=0;i<state.level && i<blinds.length;i++) doneSec += blinds[i][3]*60;
+  doneSec += Math.max(0, curBlind()[3]*60 - Math.max(0,state.remaining));
+
+  const pct = totalSec>0 ? Math.min(100, Math.round(doneSec/totalSec*100)) : 0;
+  const elapsedM = Math.round(doneSec/60), totalM = Math.round(totalSec/60);
+  const sig = pct + '|' + elapsedM + '|' + totalM;
+  if(sig === _schedSig) return;
+  _schedSig = sig;
+
+  const fmt = m => {
+    const h = Math.floor(m/60), mm = m%60;
+    return h>0 ? (h + 'h ' + pad2(mm) + 'm') : (mm + 'm');
+  };
+  $('schedBar').style.width = pct + '%';
+  $('schedPct').textContent = pct;
+  $('schedElapsed').textContent = fmt(elapsedM);
+  $('schedTotal').textContent = fmt(totalM);
+}
+
+let _dateTxt = '';
+function tickClock(){
+  const d = new Date();
+  $('clock').textContent = pad2(d.getHours())+':'+pad2(d.getMinutes())+':'+pad2(d.getSeconds());
+  const txt = d.getFullYear()+'.'+pad2(d.getMonth()+1)+'.'+pad2(d.getDate())
+            + ' ' + ['周日','周一','周二','周三','周四','周五','周六'][d.getDay()];
+  if(txt !== _dateTxt){ _dateTxt = txt; $('date').textContent = txt; }   // 日期一天只变一次
+}
+
+/* ---------- 主循环 ---------- */
+function tick(){
+  if(!state.started || state.paused || state.finished) return;
+  state.remaining--;
+
+  if(state.remaining <= 0){
+    if(state.level+1 < CONFIG.blinds.length){
+      state.level++;
+      state.remaining = levelDuration();
+      renderLevel(); renderTimer();
+      sfxLevelUp();
+      setTimeout(announceCurrentLevel, 700);
+      saveAll();
+    } else {
+      finishRace();
+    }
+    return;
+  }
+
+  const rem = state.remaining;
+  if(rem === 300) sfxFiveMin();
+  else if(rem === 180) sfxThreeMin();
+  else if(rem === 60){ sfxOneMin(); announce('距离升级盲注还有1分钟'); }
+  else if(rem === 30) sfxThirty();
+  else if(rem >= 1 && rem <= 5) sfxTickFinal(rem);   // 最后 5 秒逐秒提示
+
+  renderTimer();
+}
+
+/* ---- 语音播报：当前级别 ---- */
+function levelSpeech(){
+  const b = curBlind();
+  return '当前级别' + (state.level+1) + '级，小盲' + b[0] + '，大盲' + b[1] + '，Ante ' + b[2];
+}
+function announceCurrentLevel(){ announce(levelSpeech()); }
+
+/* ---------- 控制 ---------- */
+function startMatch(){
+  ensureAudio();
+  state.started = true;
+  state.finished = false;
+  state.paused = false;
+  if(state.remaining <= 0) state.remaining = levelDuration();
+  document.body.classList.remove('finished');
+  renderTimer(); saveAll();
+  sfxStart();
+  setTimeout(()=>announce('比赛开始。' + levelSpeech()), 650);
+}
+
+/* 开一场新赛事：计时归零、状态复位、两侧数据重算（「重置到第 1 级 / 新赛事」共用） */
+function resetMatch(){
+  state.level = 0;
+  state.remaining = CONFIG.blinds[0][3]*60;
+  state.paused = false; state.started = false; state.finished = false;
+  document.body.classList.remove('finished');
+  renderLevel(); renderTimer(); refresh(); saveAll();
+}
+
+/* 切换级别：d=+1 下一级 / d=-1 上一级（越界则不动） */
+function goLevel(d){
+  const nx = state.level + d;
+  if(nx < 0 || nx >= CONFIG.blinds.length) return;
+  state.level = nx;
+  state.remaining = levelDuration();
+  renderLevel(); renderTimer(); saveAll();
+  if(state.started && !state.finished) announceCurrentLevel();
+}
+const nextLevel = ()=>goLevel(1);
+const prevLevel = ()=>goLevel(-1);
+function nudge(d){
+  const total = levelDuration();
+  state.remaining = Math.min(total, Math.max(0, state.remaining + d));
+  renderTimer(); saveAll();
+}
+function togglePause(){
+  if(state.finished){ resetMatch(); return; }    // 结束后点播放 = 开新赛事（避免按了没反应）
+  if(!state.started){ startMatch(); return; }
+  state.paused = !state.paused;
+  state.paused ? sfxPause() : sfxResume();
+  renderTimer(); saveAll();
+}
+function updatePlayBtn(){
+  const [ico, txt] = state.finished ? ['↺','新赛事']
+              : !state.started    ? ['▶','开始比赛']
+              : state.paused      ? ['▶','继续']
+              :                     ['⏸','暂停'];
+  $('btnPlay').querySelector('.ico').textContent = ico;
+  $('playTxt').textContent = txt;
+}
+function updateStartBtn(){
+  const b = $('btnStart');
+  if(!b) return;
+  b.classList.toggle('off', state.started || state.finished);
+}
+function updateSoundBtn(){
+  $('soundIco').textContent = soundOn ? '♪' : '✕';
+  $('soundTxt').textContent = soundOn ? '音效开' : '音效关';
+  $('btnSound').style.opacity = soundOn ? '1' : '.55';
+}
+function toggleSound(){
+  soundOn = !soundOn;
+  CONFIG.sound = soundOn;
+  updateSoundBtn(); ensureAudio();
+  if(soundOn){ tone(880,.16,{vol:.14}); setTimeout(()=>tone(1174,.18,{vol:.12}),130); }
+  else if(window.speechSynthesis){ try{ window.speechSynthesis.cancel(); }catch(e){} }
+  saveAll();
+}
+/* ---- 全屏能力（原生全屏 → 隐藏地址栏；不支持则 CSS 兜底 + 引导添加到主屏） ---- */
+const FS = {
+  current(){
+    const d=document;
+    return d.fullscreenElement || d.webkitFullscreenElement || d.msFullscreenElement || null;
+  },
+  canNative(){
+    const el=document.documentElement;
+    return !!(el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen);
+  },
+  isApp(){   // 已作为独立 App / 主屏图标打开 → 天然没有地址栏
+    return (window.navigator.standalone===true)
+      || (window.matchMedia && (matchMedia('(display-mode:standalone)').matches || matchMedia('(display-mode:fullscreen)').matches));
+  },
+  lockLandscape(){
+    try{
+      const o = screen.orientation;
+      if(o && o.lock){ const p=o.lock('landscape'); if(p&&p.catch) p.catch(()=>{}); }
+    }catch(e){}
+  },
+  unlock(){
+    try{ const o=screen.orientation; if(o&&o.unlock) o.unlock(); }catch(e){}
+  },
+  hideBar(){ try{ window.scrollTo(0,1); }catch(e){} },
+  enter(){
+    const el = document.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+    if(!req){ document.body.classList.add('demo-fs'); this.hideBar(); return Promise.resolve(false); }
+    let p;
+    try{ p = req.call(el, {navigationUI:'hide'}); }
+    catch(e){ try{ p = req.call(el); }catch(e2){ document.body.classList.add('demo-fs'); this.hideBar(); return Promise.resolve(false); } }
+    if(p && p.then){
+      return p.then(()=>{ document.body.classList.remove('demo-fs'); this.lockLandscape(); fitBoard();
+                          setTimeout(fitBoard,180); setTimeout(fitBoard,480); return true; })
+              .catch(()=>{ document.body.classList.add('demo-fs'); this.hideBar(); return false; });
+    }
+    document.body.classList.add('demo-fs'); this.hideBar(); return Promise.resolve(false);
+  },
+  exit(){
+    const d=document;
+    const fn = d.exitFullscreen || d.webkitExitFullscreen || d.msExitFullscreen;
+    document.body.classList.remove('demo-fs');
+    this.unlock();
+    if(fn){ try{ const p=fn.call(d); if(p&&p.catch) p.catch(()=>{}); }catch(e){} }
+    setTimeout(fitBoard,120);
+  },
+  toggle(){ if(this.current()) this.exit(); else this.enter(); }
+};
+function toggleFull(){ FS.toggle(); }
+
+function onFSChange(){
+  if(!FS.current()){ document.body.classList.remove('demo-fs'); FS.unlock(); }
+  fitBoard(); setTimeout(fitBoard,150); setTimeout(fitBoard,450);
+}
+document.addEventListener('fullscreenchange', onFSChange);
+document.addEventListener('webkitfullscreenchange', onFSChange);
+
+/* ---- 手机首次轻点：自动跳出浏览器地址栏（失败则静默降级） ---- */
+(function(){
+  let tried = false;
+  function autoFS(e){
+    if(tried) return;
+    tried = true;
+    if(!window.matchMedia || !matchMedia('(hover:none)').matches) return;  // 仅触屏
+    if(FS.current() || FS.isApp() || !FS.canNative()) return;
+    if(e && e.target && e.target.closest && e.target.closest('#btnFull')) return;
+    FS.enter();
+  }
+  // 放到 pointerup 之后再请求全屏：全屏切换会中断当前手势并取消随后的 click，
+  // 若在 pointerdown 阶段请求，手机上的“第一次轻点”就会毫无反应（控制台弹不出来）。
+  function queueAutoFS(e){
+    if(tried) return;
+    setTimeout(function(){ autoFS(e); }, 0);
+  }
+  document.addEventListener('pointerup', queueAutoFS, {passive:true});
+  if(!window.PointerEvent) document.addEventListener('touchend', queueAutoFS, {passive:true});
+})();
+
+/* ---- 步进器：动作名 → 增减规则（＋/− 各自一行，新增字段只加一条） ---- */
+const STEPS = {
+  rebuyPlus:   c=>c.rebuy++,
+  rebuyMinus:  c=>c.rebuy = Math.max(0, c.rebuy-1),
+  alivePlus:   c=>c.alive = Math.min(c.players, c.alive+1),
+  aliveMinus:  c=>c.alive = Math.max(0, c.alive-1),
+  buyinPlus:   c=>c.buyInTickets++,
+  buyinMinus:  c=>c.buyInTickets = Math.max(0, c.buyInTickets-1),
+  playersPlus: c=>{ c.players++; c.alive++; },
+  playersMinus:c=>{ if(c.players>1){ c.players--; c.alive = Math.min(c.alive, c.players); } },
+};
+function step(act){
+  const fn = STEPS[act];
+  if(fn) fn(CONFIG);
+  refresh(); saveAll();
+}
+
+/* ---- 控制台显隐 ---- */
+let hideTimer = null;
+const ctrlbar = $('ctrlbar'), hint = $('hint');
+
+function barOnScreen(){
+  const b = ctrlbar.getBoundingClientRect();
+  const vv = window.visualViewport;
+  const vh = (vv && vv.height) || window.innerHeight || document.documentElement.clientHeight;
+  const vw = (vv && vv.width)  || window.innerWidth  || document.documentElement.clientWidth;
+  return b.width > 60 && b.height > 18 && b.bottom > 0 && b.top < vh && b.right > 0 && b.left < vw;
+}
+function showControls(){
+  document.body.classList.add('show-cursor');
+  ctrlbar.classList.add('show');
+  hint.classList.add('hide');
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(hideControls, 5000);
+  // 兜底：个别手机浏览器对 fixed 定位处理异常，控制台可能落在视口外 → 强制贴底居中。
+  // 必须等滑入动画结束（450ms）后再测，否则会读到动画中途的位置而误判。
+  setTimeout(()=>{
+    if(!ctrlbar.classList.contains('show')) return;
+    document.body.classList.toggle('bar-pinned', !barOnScreen());
+  }, 560);
+}
+function hideControls(){
+  if($('modalMask').classList.contains('show') || $('finale').classList.contains('show')) return;
+  ctrlbar.classList.remove('show');
+  document.body.classList.remove('show-cursor');
+  document.body.classList.remove('bar-pinned');
+  hideTimer = null;
+}
+
+/* 轻点屏幕呼出控制台：
+   1) click 为主（桌面 + 大多数手机）；2) touchend 兜底（部分手机 click 会丢失）；
+   3) 350ms 去重，避免同一次轻点被处理两遍。 */
+let lastTapAt = 0;
+function onScreenTap(e){
+  const now = Date.now();
+  if(now - lastTapAt < 350) return;
+  lastTapAt = now;
+  try{ ensureAudio(); }catch(err){}
+  if($('finale').classList.contains('show')) return;
+  const t = e && e.target;
+  if(t && t.closest){
+    if(t.closest('#ctrlbar') || t.closest('#modalMask')){
+      if(ctrlbar.classList.contains('show')){ clearTimeout(hideTimer); hideTimer = setTimeout(hideControls, 5000); }
+      return;
+    }
+    // 点按钮本身不弹控制台（保持原有交互）
+    if(t.closest('button, .btn, .stp-btn, .start-btn, .rh-btn')) return;
+  }
+  showControls();
+}
+document.addEventListener('click', onScreenTap);
+if('ontouchstart' in window || (window.matchMedia && matchMedia('(hover:none)').matches)){
+  document.addEventListener('touchend', onScreenTap, {passive:true});
+}
+
+/* ---- 绑定 ---- */
+$('btnPlay').onclick = togglePause;
+$('btnStart').onclick = e=>{ e.stopPropagation(); startMatch(); };
+$('btnNext').onclick = nextLevel;
+$('btnPrev').onclick = prevLevel;
+$('btnPlus').onclick = ()=>nudge(60);
+$('btnMinus').onclick = ()=>nudge(-60);
+$('btnFull').onclick = toggleFull;
+$('btnSettings').onclick = openSettings;
+$('btnSound').onclick = toggleSound;
+document.querySelectorAll('.stp-btn').forEach(b=> b.onclick = ()=>{ step(b.dataset.act); showControls(); });
+
+/* ---- 竖屏浮层：一键全屏横屏 ---- */
+(function(){
+  const b = document.getElementById('rhEnter');
+  if(!b) return;
+  b.addEventListener('click', function(){
+    FS.enter().then(function(ok){ if(!ok) FS.lockLandscape(); setTimeout(fitBoard, 200); });
+  });
+})();
+
+/* ---- 键盘 ---- */
+document.addEventListener('keydown', e=>{
+  if($('finale').classList.contains('show')){
+    if(e.key==='Escape') closeFinale();
+    return;
+  }
+  if($('modalMask').classList.contains('show')) return;
+  if(e.code==='Space'){ e.preventDefault(); togglePause(); showControls(); }
+  else if(e.code==='ArrowRight'){ nextLevel(); showControls(); }
+  else if(e.code==='ArrowLeft'){ prevLevel(); showControls(); }
+  else if(e.key==='f'||e.key==='F'){ toggleFull(); }
+  else if(e.key==='s'||e.key==='S'){ openSettings(); }
+  else if(e.key==='m'||e.key==='M'){ toggleSound(); }
+  else showControls();
+});
+
+/* ---------- 设置弹窗 ---------- */
+function openSettings(){
+  $('setTitle').value = CONFIG.title;
+  $('setSub').value = CONFIG.subtitle || '';
+  $('setName').value = CONFIG.tourName; $('setTag').value = CONFIG.tourTag;
+  $('setNameSize').value = CONFIG.tourNameSize || '';
+  $('setTagSize').value = CONFIG.tourTagSize || '';
+  const tc = toHex6(CONFIG.tagColor);
+  $('setTagColor').value = tc; $('tagColorNote').textContent = tc;
+  $('setPlayers').value = CONFIG.players; $('setStart').value = CONFIG.startStack;
+  $('setItm').value = CONFIG.itmCount; $('setMin').value = CONFIG.levelMin;
+  $('setRebuy').value = CONFIG.rebuy; $('setBuyin').value = CONFIG.buyInTickets;
+  const bt = CONFIG.bulkTime || {n:6,a:20,b:15};
+  $('setBulkN').value = bt.n; $('setBulkA').value = bt.a; $('setBulkB').value = bt.b;
+  const d = dynCfg();
+  $('dynOn').checked = !!d.enabled;
+  $('dynMode').value = d.mode;
+  $('dynPct').value = d.pct || 100;
+  $('dynFund').value = d.fund || 0;
+  $('dynDecay').value = d.decay;
+  $('dynMin').value = d.minTicket;
+  renderBlindRows(); renderPrizeRows(); renderDynRows(); renderDynSplitRows(); renderDynTable(); dynSyncUI();
+  $('modalMask').classList.add('show');
+  document.body.classList.add('show-cursor');
+}
+function closeSettings(){ $('modalMask').classList.remove('show'); }
+/* 颜色统一成 #rrggbb（color 输入框只认这个；3 位 / 8 位 hex 自动补齐） */
+function toHex6(c){
+  c = String(c == null ? '' : c).trim();
+  if(/^#[0-9a-f]{6}$/i.test(c)) return c.toLowerCase();
+  if(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.test(c)) return ('#'+c[1]+c[1]+c[2]+c[2]+c[3]+c[3]).toLowerCase();
+  if(/^#[0-9a-f]{8}$/i.test(c)) return c.slice(0,7).toLowerCase();
+  return TAG_DEFAULT_COLOR;
+}
+$('setTagColor').oninput = ()=>{ $('tagColorNote').textContent = $('setTagColor').value.toUpperCase(); };
+$('setTagColorReset').onclick = ()=>{
+  $('setTagColor').value = TAG_DEFAULT_COLOR;
+  $('tagColorNote').textContent = TAG_DEFAULT_COLOR.toUpperCase();
+};
+$('modalClose').onclick = closeSettings;
+$('modalMask').addEventListener('click', e=>{ if(e.target===$('modalMask')) closeSettings(); });
+
+function renderBlindRows(){
+  const wrap = $('beRows'); wrap.innerHTML = '';
+  CONFIG.blinds.forEach((b,i)=>{
+    const row = document.createElement('div'); row.className = 'ed-row';
+    row.innerHTML = `<div>${i+1}</div>
+      <input type="number" min="0" data-i="${i}" data-f="0" value="${b[0]}">
+      <input type="number" min="0" data-i="${i}" data-f="1" value="${b[1]}">
+      <input type="number" min="0" data-i="${i}" data-f="2" value="${b[2]}">
+      <input type="number" min="1" data-i="${i}" data-f="3" value="${b[3]}">
+      <div class="rm" data-i="${i}" title="删除">×</div>`;
+    wrap.appendChild(row);
+  });
+  wrap.querySelectorAll('input').forEach(inp=> inp.oninput = ()=>{
+    const i = +inp.dataset.i, f = +inp.dataset.f;
+    let v = parseInt(inp.value)||0;
+    if(f===3) v = Math.max(1,v);
+    CONFIG.blinds[i][f] = v;
+  });
+  wrap.querySelectorAll('.rm').forEach(rm=> rm.onclick = ()=>{
+    const i = +rm.dataset.i;
+    if(CONFIG.blinds.length<=1) return;
+    CONFIG.blinds.splice(i,1);
+    if(state.level>=CONFIG.blinds.length) state.level = CONFIG.blinds.length-1;
+    renderBlindRows();
+  });
+}
+$('addLevel').onclick = ()=>{
+  const l = CONFIG.blinds[CONFIG.blinds.length-1];
+  CONFIG.blinds.push([l[0]*2||100, l[1]*2||200, l[2]*2||200, CONFIG.levelMin]);
+  renderBlindRows();
+};
+
+/* ---- 批量时长 ---- */
+function applyBulkTime(allSame){
+  const n = Math.max(0, parseInt($('setBulkN').value)||0);
+  const a = Math.max(1, parseInt($('setBulkA').value)||CONFIG.levelMin);
+  const b = allSame ? a : Math.max(1, parseInt($('setBulkB').value)||a);
+  CONFIG.bulkTime = { n, a, b };
+  CONFIG.levelMin = a;
+  CONFIG.blinds.forEach((row,i)=> row[3] = (i<n ? a : b));
+  $('setMin').value = a;
+  state.remaining = Math.min(state.remaining, levelDuration());
+  renderBlindRows(); renderTimer(); saveAll();
+}
+$('btnBulkTime').onclick = ()=>applyBulkTime(false);
+$('btnBulkAll').onclick = ()=>applyBulkTime(true);
+
+/* ---- 折叠 ---- */
+$('blindToggle').onclick = ()=>{
+  const hidden = $('blindPanel').classList.toggle('hide');
+  $('blindChev').textContent = hidden ? '展开 ▼' : '收起 ▲';
+};
+$('btnResetBlinds').onclick = (e)=>{
+  e.stopPropagation();
+  CONFIG.blinds = JSON.parse(JSON.stringify(DEFAULTS.blinds));
+  CONFIG.levelMin = DEFAULTS.levelMin;
+  CONFIG.bulkTime = JSON.parse(JSON.stringify(DEFAULTS.bulkTime));
+  if(state.level >= CONFIG.blinds.length) state.level = CONFIG.blinds.length-1;
+  state.remaining = levelDuration();
+  $('setMin').value = CONFIG.levelMin;
+  $('setBulkN').value = CONFIG.bulkTime.n;
+  $('setBulkA').value = CONFIG.bulkTime.a;
+  $('setBulkB').value = CONFIG.bulkTime.b;
+  renderBlindRows(); renderLevel(); renderTimer(); saveAll();
+};
+
+/* ---- 编辑器通用：滚到指定行并聚焦第 n 个输入框（n<0 只滚动） ---- */
+function focusRow(wrapId, idx, n, selectAll){
+  const t = $(wrapId).querySelectorAll('.ed-row')[idx];
+  if(!t) return;
+  t.scrollIntoView({block:'nearest'});
+  const inp = n >= 0 ? t.querySelectorAll('input')[n] : null;
+  if(!inp) return;
+  inp.focus();
+  if(selectAll && inp.select) inp.select();
+}
+
+/* ---- 奖励编辑 ---- */
+function renderPrizeRows(freshIdx){
+  const wrap = $('peRows'); wrap.innerHTML = '';
+  CONFIG.prizes.forEach((p,i)=>{
+    const row = document.createElement('div');
+    row.className = 'ed-row' + (freshIdx===i ? ' fresh' : '');
+    row.innerHTML = `<input type="text" data-i="${i}" data-f="rank" value="${esc(p.rank)}">
+      <input type="text" data-i="${i}" data-f="label" value="${esc(p.label)}">
+      <input type="number" min="0" data-i="${i}" data-f="tickets" value="${p.tickets}">
+      <input type="number" min="0" data-i="${i}" data-f="points" value="${p.points||0}">
+      <div class="add" data-i="${i}" title="给同名次再加一条奖励">＋</div>
+      <div class="rm" data-i="${i}" title="删除">×</div>`;
+    wrap.appendChild(row);
+  });
+  wrap.querySelectorAll('input').forEach(inp=> inp.oninput = ()=>{
+    const i = +inp.dataset.i, f = inp.dataset.f;
+    if(f==='tickets'||f==='points') CONFIG.prizes[i][f] = Math.max(0, parseInt(inp.value)||0);
+    else CONFIG.prizes[i][f] = inp.value;
+  });
+  wrap.querySelectorAll('.rm').forEach(rm=> rm.onclick = ()=>{
+    const i = +rm.dataset.i;
+    if(CONFIG.prizes.length<=1) return;
+    CONFIG.prizes.splice(i,1); renderPrizeRows();
+  });
+  // 同名次再加一条奖励
+  wrap.querySelectorAll('.add').forEach(ad=> ad.onclick = ()=>{
+    const i = +ad.dataset.i;
+    const src = CONFIG.prizes[i];
+    CONFIG.prizes.splice(i+1, 0, { rank:src.rank, label:'', tickets:0, points:0, top:src.top, entry:src.entry?true:undefined });
+    renderPrizeRows(i+1);
+    focusRow('peRows', i+1, 1);
+  });
+  if(freshIdx!=null) focusRow('peRows', freshIdx, -1);
+}
+$('addPrize').onclick = ()=>{
+  const nums = CONFIG.prizes.map(p=>parseInt(p.rank)).filter(n=>!isNaN(n));
+  const next = String((nums.length?Math.max.apply(null,nums):0)+1);
+  const item = { rank:next, label:'第'+next+'名奖励', tickets:1, points:0 };
+  let idx = CONFIG.prizes.length;
+  for(let i=0;i<CONFIG.prizes.length;i++){ if(CONFIG.prizes[i].entry){ idx=i; break; } }
+  CONFIG.prizes.splice(idx,0,item);
+  renderPrizeRows(idx);
+  focusRow('peRows', idx, 1, true);
+};
+$('addReward').onclick = ()=>{
+  // 「添加奖励」= 定位到当前最高名次（冠军）行，直接在「门票」框内填写追加值，不新增行/不复位
+  let idx = -1, best = Infinity;
+  CONFIG.prizes.forEach((p,i)=>{
+    const n = parseInt(p.rank, 10);
+    if(!p.entry && !isNaN(n) && n < best){ best = n; idx = i; }
+  });
+  if(idx < 0) idx = 0;
+  focusRow('peRows', idx, 2, true);
+};
+
+/* ---- 动态奖励编辑 ---- */
+/* 门槛单位跟随「触发条件」：只有「总票数」才按票判定，其余都按报名人数
+   单位没变就直接返回，避免每次输入都写 DOM 触发重排 */
+let _dynUnit = '';
+function dynUnitUI(mode){
+  const tk = (mode === 'tickets');
+  const u = tk ? '票' : '人';
+  if(u === _dynUnit) return;
+  _dynUnit = u;
+  const at = tk ? '票数' : '人数';
+  $('dynAtHead').textContent = '门槛（' + u + '）';
+  $('dynTierHint').innerHTML = tk
+    ? '① 触发阶梯：<b>门槛按总票数判定</b>（总票数 =(报名+重购)×买入），取已满足的最高一档，不累加'
+    : '① 触发阶梯：<b>门槛按报名人数判定</b>（不看重购），取已满足的最高一档，不累加';
+  $('dynRows').querySelectorAll('input[data-f="at"]').forEach(i=> i.placeholder = tk ? '如 40' : '如 20');
+  const th = document.querySelector('#dynTbl .t-hint');
+  if(th) th.textContent = '填' + at;
+  const tu = $('dynTipUnit'); if(tu) tu.textContent = tk ? '总票数' : '报名人数';
+}
+
+const segSet = (id, v) => {
+  const s = document.getElementById(id); if(!s) return;
+  s.querySelectorAll('button').forEach(b=> b.classList.toggle('on', b.dataset.v === v));
+};
+
+/* 分段按钮高亮 + 条件区块显隐（查表模式隐藏整条奖池链路） */
+function dynSyncUI(){
+  const d = dynCfg();
+  const rw = d.reward, isTbl = rw === 'table', noPool = rw !== 'pool';
+  // 条件③（手填奖池）只对奖池模式有意义：切走时把已选的③收回，避免留下一个隐藏的空白选项
+  if(noPool && $('dynMode') && $('dynMode').value === 'manual'){ $('dynMode').value = 'players'; d.mode = 'players'; }
+  const mode = $('dynMode') ? $('dynMode').value : d.mode;
+  segSet('dynRewardSeg', rw);
+  segSet('dynShareSeg', d.share);
+  const show = (id, on) => { const el = $(id); if(el) el.classList.toggle('dyn-off', !on); };
+  show('dynPctWrap', !noPool);
+  show('dynFundWrap', !noPool && mode === 'manual');
+  show('dynCurveWrap', !noPool && d.share === 'curve');
+  show('dynTableWrap', isTbl);
+  show('dynTierWrap', !isTbl);                // 查表的门槛就在表里，不再单列阶梯
+  show('dynMinWrap', !isTbl);                 // 查表每格都写死了，用不到"新增名次保底"
+  show('dynShareWrap', !noPool);
+  show('dynTipPool', !noPool);
+  show('dynTipTable', isTbl);
+  const optM = $('dynMode') && $('dynMode').querySelector('option[value="manual"]');
+  if(optM){ optM.disabled = noPool; optM.hidden = noPool; }   // 条件③ 只对奖池模式有意义
+}
+
+/* 面板里可能改过但还没「应用」→ 预览一律读输入框，算完即所见即所得 */
+function dynInputs(){
+  const num = (id, dflt) => { const el = $(id); if(!el) return dflt; const v = parseInt(el.value); return isNaN(v) ? dflt : v; };
+  return {
+    enabled: $('dynOn') ? !!$('dynOn').checked : undefined,
+    reward: dynCfg().reward,
+    mode: $('dynMode') ? $('dynMode').value : undefined,
+    pct: num('dynPct', undefined),
+    fund: num('dynFund', undefined),
+    players: num('setPlayers', undefined),
+    minTicket: num('dynMin', undefined),
+    decay: num('dynDecay', undefined),
+  };
+}
+
+function renderDynLive(){
+  const el = $('dynLive'); if(!el) return;
+  dynSyncUI();
+  const c = dynCalc(dynInputs());
+  dynUnitUI(c.mode);
+  renderDynTblSum(c);
+  const u = c.unit, F = c.fixed;
+
+  if(c.reason === 'off'){
+    el.innerHTML = '未启用 → 大屏按<b>固定奖励池</b>显示（合计 <b>' + F.total + '</b> 票）。';
+    return;
+  }
+  if(c.reason === 'nobase'){
+    el.innerHTML = (c.mode === 'manual' ? '奖池基数填 <b>0</b>' : '买入门票为 <b>0</b>（或报名人数为 0）')
+      + ' → 奖池恒为 0，动态奖励不会生效。';
+    return;
+  }
+  if(c.reason === 'below'){
+    const nx = dynNext(c.metric);
+    el.innerHTML = '当前 <b>' + c.metric + u + '</b> → <b>未触发</b>'
+      + (nx ? ('，差 <b>' + (nx.at - c.metric) + u + '</b> 到 ' + nx.at + u + ' 档') : '')
+      + ' · 仍按固定奖励 <b>' + F.total + '</b> 票'
+      + (c.reward === 'pool' ? '（奖池 <b>' + c.pool + '</b> 票）' : '');
+    return;
+  }
+  if(c.reward === 'table'){
+    const rs = c.rows.filter(x=> !x.entry);
+    const cells = rs.map(x=> rankLabel(x.top) + ' <b>' + x.tickets + '</b>').join(' · ');
+    const nx = dynNext(c.metric);
+    el.innerHTML = '已命中 <b>' + c.tier.at + u + '档</b>（当前 ' + c.metric + u + '）→ ' + cells + ' 票<br>'
+      + '合计 <b>' + c.pool + '</b> 票 · 共 <b>' + c.n + '</b> 个名次 · '
+      + (nx ? '到 <b>' + nx.at + u + '</b> 自动切下一行（还差 ' + (nx.at - c.metric) + u + '）'
+            : '已是表内最高一档') + '<br>'
+      + '查表模式：表里写多少发多少，不再与固定奖励取较高值';
+    return;
+  }
+  if(c.reason === 'short'){
+    el.innerHTML = '已到 <b>' + c.tier.at + u + '档</b>，但奖池 <b>' + c.pool + '</b> 票 &lt; 保底 <b>' + c.B
+      + '</b> 票 → <b>本档不生效</b>，按固定奖励发放。<br>'
+      + '把比例 x% 提到 <b>' + c.minPct + '%</b> 以上即可生效（当前 ' + c.pct + '%）';
+    return;
+  }
+  const tk1 = c.rows[0].tickets, tk2 = c.rows[1] ? c.rows[1].tickets : 0;
+  el.innerHTML = '已触发 <b>' + c.tier.at + u + '档</b> · 奖池 <b>' + c.pool + '</b> 票 = 保底 <b>' + c.B
+    + (F.entryTk ? '（含参赛 ' + F.entryTk + '）' : '') + ' + 增量 <b>' + c.inc + '</b> → 分 <b>' + c.n + '</b> 个名次<br>'
+    + '举例：冠军 <b>' + tk1 + '</b> 票 · 亚军 <b>' + tk2 + '</b> 票　本档最低生效比例 x% ≥ <b>' + c.minPct + '%</b><br>'
+    + '固定奖励一分不少，只在此基础上加奖';
+}
+
+/* 阶梯编辑（门槛 / 该档奖励名次数） */
+function renderDynRows(){
+  const d = dynCfg();
+  const wrap = $('dynRows'); if(!wrap) return;
+  wrap.innerHTML = '';
+  d.tiers.forEach((t,i)=>{
+    const row = document.createElement('div'); row.className = 'ed-row';
+    row.innerHTML = `<input type="number" min="1" data-i="${i}" data-f="at" value="${t.at}">
+      <input type="number" min="1" max="30" data-i="${i}" data-f="ranks" value="${t.ranks}">
+      <div class="rm" data-i="${i}" title="删除">×</div>`;
+    wrap.appendChild(row);
+  });
+  wrap.querySelectorAll('input').forEach(inp=> inp.oninput = ()=>{
+    const t = d.tiers[+inp.dataset.i]; if(!t) return;
+    const f = inp.dataset.f;
+    t[f] = Math.max(1, parseInt(inp.value)||1);
+    renderDynSplitSum(); renderDynLive();
+  });
+  wrap.querySelectorAll('.rm').forEach(rm=> rm.onclick = ()=>{
+    if(d.tiers.length <= 1) return;
+    d.tiers.splice(+rm.dataset.i,1); renderDynRows();
+  });
+  _dynUnit = '';          // 重建行后 input 是新的，占位提示要重新写
+  renderDynLive();
+}
+
+/* 分配比例编辑（名次 / 占比% / 积分） */
+function renderDynSplitRows(){
+  const d = dynCfg();
+  const wrap = $('dynSplitRows'); if(!wrap) return;
+  wrap.innerHTML = '';
+  d.split.forEach((it,i)=>{
+    const row = document.createElement('div'); row.className = 'ed-row';
+    row.innerHTML = `<div class="idx">${rankLabel(i+1)}</div>
+      <input type="number" min="0" max="100" step="1" data-i="${i}" data-f="pct" value="${it.pct}">
+      <input type="number" min="0" data-i="${i}" data-f="pts" value="${it.pts||0}">
+      <div class="rm" data-i="${i}" title="删除">×</div>`;
+    wrap.appendChild(row);
+  });
+  wrap.querySelectorAll('input').forEach(inp=> inp.oninput = ()=>{
+    const it = d.split[+inp.dataset.i]; if(!it) return;
+    const f = inp.dataset.f;
+    it[f] = (f==='pct')
+      ? Math.max(0, Math.min(100, Math.round((Number(inp.value)||0)*10)/10))
+      : Math.max(0, parseInt(inp.value)||0);
+    renderDynSplitSum(); renderDynLive();
+  });
+  wrap.querySelectorAll('.rm').forEach(rm=> rm.onclick = ()=>{
+    if(d.split.length <= 1) return;
+    d.split.splice(+rm.dataset.i,1); renderDynSplitRows();
+  });
+  renderDynSplitSum();
+  renderDynLive();
+}
+
+/* ---- 按人数查表：表头 = 名次（附「按比例填表」用的比例），行 = 门槛 ---- */
+function renderDynTable(){
+  const d = dynCfg(), T = d.table, box = $('dynTbl'); if(!box) return;
+  const n = Math.max(1, Math.min(12, T.cols || 1));
+  const atHint = ($('dynMode') ? $('dynMode').value : d.mode) === 'tickets' ? '填票数' : '填人数';
+  const tpl = '66px repeat(' + n + ',minmax(54px,1fr)) 32px';   // 末列留 32px：手机上删档也点得中
+  let h = '<div class="t-head" style="grid-template-columns:' + tpl + '"><div>门槛<div class="t-hint">' + atHint + '</div></div>';
+  for(let i = 1; i <= n; i++){
+    h += '<div>' + esc(rankLabel(i))
+      + '<span class="t-pr"><input class="t-pct" type="number" min="0" max="300" data-g="' + (i-1) + '" value="'
+      + Math.max(0, Math.round(Number(T.pct[i-1]) || 0)) + '" title="按比例填表用：该名次占门槛的百分比"><i>%</i></span></div>';
+  }
+  h += '<div></div></div>';
+  (T.rows || []).forEach((r, ri)=>{
+    h += '<div class="t-row" style="grid-template-columns:' + tpl + '">'
+      + '<input class="t-at" type="number" min="1" data-r="' + ri + '" data-c="at" value="' + (Number(r.at) || 0) + '">';
+    for(let i = 0; i < n; i++){
+      h += '<input type="number" min="0" max="9999" data-r="' + ri + '" data-c="' + i + '" value="'
+        + Math.max(0, Math.round(Number((r.tk || [])[i]) || 0)) + '">';
+    }
+    h += '<div class="t-rm" data-r="' + ri + '" title="删除该档">×</div></div>';
+  });
+  box.innerHTML = h;
+
+  // 逐格输入只改数据 + 刷预览，不重建表格，否则每敲一个字都丢焦点
+  box.oninput = e=>{
+    const el = e.target;
+    if(el.dataset.g != null){ T.pct[+el.dataset.g] = intOr(el.value, 0, 300); return; }
+    const row = T.rows[+el.dataset.r]; if(!row || isNaN(+el.dataset.r)) return;
+    if(el.dataset.c === 'at') row.at = intOr(el.value, 0, 99999);
+    else {
+      if(!Array.isArray(row.tk)) row.tk = [];
+      row.tk[+el.dataset.c] = intOr(el.value, 0, 9999);
+    }
+    renderDynLive();
+  };
+  box.onclick = e=>{
+    const rm = e.target.closest ? e.target.closest('.t-rm') : null; if(!rm) return;
+    if(T.rows.length <= 1) return;
+    T.rows.splice(+rm.dataset.r, 1);
+    renderDynTable(); renderDynLive();
+  };
+}
+
+/* 生成 / 增删档位与名次后，把焦点落到新行第一格，省得自己找 */
+function focusTblRow(i){
+  const row = $('dynTbl').querySelectorAll('.t-row')[i];
+  const inp = row && row.querySelector('input');
+  if(inp){ inp.focus(); inp.select && inp.select(); }
+}
+
+/* 合计：查表命中时按真实发放值汇总，未命中时说明档位范围 */
+function renderDynTblSum(c){
+  const el = $('dynTblSum'); if(!el) return;
+  c = c || dynCalc();
+  const T = dynCfg().table, F = c.fixed;
+  const ats = (T.rows || []).map(x=> Number(x.at) || 0).filter(v=> v > 0);
+  if(c.reward === 'table' && c.on){
+    // 表里比固定奖励还低的格子：照发，但先提醒一句，免得"触发后反而变少"说不清
+    let low = 0;
+    (T.rows || []).forEach(r=>{
+      for(let i = 0; i < T.cols; i++){
+        if(i < F.k && Math.round(Number((r.tk || [])[i]) || 0) < F.fTk[i+1]) low++;
+      }
+    });
+    el.classList.toggle('warn', low > 0);
+    el.classList.remove('bad');
+    el.innerHTML = '命中 <b>' + c.tier.at + c.unit + '</b> 档 · 门票合计 <b>' + c.pool
+      + '</b> · 共 <b>' + c.n + '</b> 个名次'
+      + (low ? ' · 有 <b>' + low + '</b> 格低于固定奖励（按表发，会少于未触发时）' : '');
+    return;
+  }
+  el.classList.toggle('bad', !ats.length);
+  el.innerHTML = ats.length
+    ? '共 <b>' + ats.length + '</b> 档（' + Math.min.apply(null, ats) + ' ~ ' + Math.max.apply(null, ats)
+      + '）· 当前 <b>' + c.metric + c.unit + '</b> 未命中，按固定奖励发放'
+    : '表里没有有效档位 —— 点「按比例填表」或「＋添加档位」';
+}
+
+/* 比例合计提示：只说明「归一化后实际按几成发」，不做任何改写 */
+function renderDynSplitSum(){
+  const el = $('dynSplitSum'); if(!el) return;
+  const d = dynCfg();
+  const byPct = d.share === 'pct';
+  const sum = Math.round(d.split.reduce((a,x)=>a+(Number(x.pct)||0),0)*10)/10;
+  const tbl = $('dynSplitTbl'); if(tbl) tbl.classList.toggle('dim', !byPct);
+  if(!byPct){
+    el.classList.remove('bad');
+    el.innerHTML = '当前「' + (d.share === 'even' ? '平均' : '递减') + '」分配，上表占比不参与计算（仍可用于切回「按比例」）';
+    return;
+  }
+  const maxN = d.tiers.reduce((a,t)=>Math.max(a, parseInt(t.ranks)||0), 0);
+  const short = maxN > d.split.length;
+  // 冠军在全表里的实际占比：归一化后就是这个数，比"合计 108%"更直观
+  const top = sum > 0 ? Math.round((Number(d.split[0].pct)||0) / sum * 1000) / 10 : 0;
+  el.classList.toggle('bad', short);
+  let txt;
+  if(sum <= 0) txt = '占比全为 <b>0</b> → 自动平均分配';
+  else if(Math.abs(sum - 100) <= 0.05) txt = '合计 <b>100%</b> · 冠军实得 <b>' + top + '%</b>';
+  else txt = '合计 <b>' + sum + '%</b> → 自动归一化 · 冠军实得 <b>' + top + '%</b>';
+  if(short) txt += ' · 最高档需 <b>' + maxN + '</b> 个名次，比例表仅 ' + d.split.length + ' 行（多出的只拿保底）';
+  el.innerHTML = txt;
+}
+
+$('addTier').onclick = ()=>{
+  const d = dynCfg();
+  const last = d.tiers[d.tiers.length-1];
+  d.tiers.push({
+    at: last ? (Number(last.at)||0) + 10 : 20,
+    ranks: last ? Math.max(1, parseInt(last.ranks)||1) : 4,
+  });
+  d.tiers.sort((a,b)=>(Number(a.at)||0)-(Number(b.at)||0));
+  renderDynRows();
+  focusRow('dynRows', d.tiers.length-1, 0, true);
+};
+$('addSplit').onclick = ()=>{
+  const d = dynCfg();
+  const last = d.split[d.split.length-1];
+  d.split.push({ pct: 0, pts: last ? Math.max(0,(parseInt(last.pts)||1)-1) : 1 });
+  renderDynSplitRows();
+  focusRow('dynSplitRows', d.split.length-1, -1);
+};
+$('dynResetSplit').onclick = ()=>{
+  const d = dynCfg();
+  d.split = JSON.parse(JSON.stringify(DEFAULTS.dynamic.split));
+  renderDynSplitRows();
+};
+
+/* ---- 查表：增删档位 / 名次列 / 按比例批量填表 ---- */
+$('addTblRow').onclick = ()=>{
+  const T = dynCfg().table, n = T.cols;
+  const last = T.rows[T.rows.length-1];
+  const tk = (last && Array.isArray(last.tk) ? last.tk.slice(0, n) : []);
+  while(tk.length < n) tk.push(1);
+  T.rows.push({ at: last ? (Number(last.at) || 0) + 1 : 9, tk });
+  renderDynTable(); renderDynLive();
+  focusTblRow(T.rows.length - 1);
+};
+$('addTblCol').onclick = ()=>{
+  const T = dynCfg().table;
+  if(T.cols >= 12) return;
+  T.cols++;
+  T.rows.forEach(r=>{ if(!Array.isArray(r.tk)) r.tk = []; while(r.tk.length < T.cols) r.tk.push(1); });
+  while(T.pct.length < T.cols) T.pct.push(10);
+  renderDynTable(); renderDynLive();
+};
+$('delTblCol').onclick = ()=>{
+  const T = dynCfg().table;
+  if(T.cols <= 1) return;
+  T.cols--;
+  T.rows.forEach(r=>{ if(Array.isArray(r.tk)) r.tk.length = Math.min(r.tk.length, T.cols); });
+  T.pct.length = Math.min(T.pct.length, T.cols);
+  renderDynTable(); renderDynLive();
+};
+$('dynResetTbl').onclick = ()=>{
+  const d = dynCfg();
+  d.table = JSON.parse(JSON.stringify(DEFAULTS.dynamic.table));
+  $('genFrom').value = 9; $('genTo').value = 24; $('genStep').value = 1;
+  renderDynTable(); renderDynLive();
+};
+$('genFill').onclick = ()=>{
+  const T = dynCfg().table, n = T.cols;
+  const from = Math.max(1, parseInt($('genFrom').value) || 1);
+  const to   = Math.max(from, parseInt($('genTo').value) || from);
+  const step = Math.max(1, Math.min(20, parseInt($('genStep').value) || 1));
+  const pct  = [];
+  for(let i = 0; i < n; i++) pct.push(Math.max(0, Math.min(300, Number(T.pct[i]) || 0)));
+  const rows = [];
+  for(let p = from; p <= to && rows.length < 200; p += step){
+    rows.push({ at: p, tk: pct.map(v => v > 0 ? Math.max(1, Math.ceil(p * v / 100)) : 1) });
+  }
+  if(!rows.length) return;
+  T.rows = rows;
+  renderDynTable(); renderDynLive();
+};
+
+/* 分段按钮切换：立即写回配置（与阶梯 / 比例表的实时编辑一致），不经过「应用」 */
+function bindSeg(id, key, after){
+  $(id).addEventListener('click', e=>{
+    const b = e.target.closest('button[data-v]'); if(!b) return;
+    dynCfg()[key] = b.dataset.v;
+    dynSyncUI(); if(after) after(); renderDynLive();
+  });
+}
+bindSeg('dynRewardSeg', 'reward', ()=>{ renderDynSplitSum(); renderDynTable(); });
+bindSeg('dynShareSeg', 'share', renderDynSplitSum);
+
+/* 任何影响结果的输入都实时刷新预览（奖励模式 / 条件 / 比例 / 基数 / 保底 / 强度 / 人数 / 重购 / 买入） */
+$('dynOn').onchange = renderDynLive;
+['dynMode','dynPct','dynFund','dynMin','dynDecay','setPlayers','setRebuy','setBuyin'].forEach(id=>{
+  const el = $(id); if(!el) return;
+  el.addEventListener('input', renderDynLive);
+  el.addEventListener('change', renderDynLive);
+});
+
+$('btnApply').onclick = ()=>{
+  const val = id => $(id).value;
+  CONFIG.title = $('setTitle').value || CONFIG.title;
+  CONFIG.subtitle = $('setSub').value;
+  CONFIG.tourName = $('setName').value || CONFIG.tourName;
+  CONFIG.tourTag = $('setTag').value || CONFIG.tourTag;
+  CONFIG.tagColor = toHex6(val('setTagColor') || CONFIG.tagColor);
+  CONFIG.tourNameSize = clampNum(val('setNameSize'), 0, 34, 0);
+  CONFIG.tourTagSize  = clampNum(val('setTagSize'),  0, 24, 0);
+  CONFIG.players      = clampNum(val('setPlayers'), 1, 100000, CONFIG.players);
+  CONFIG.startStack   = clampNum(val('setStart'),   1, 1e9, CONFIG.startStack);
+  CONFIG.itmCount     = clampNum(val('setItm'),     1, 999, CONFIG.itmCount);
+  CONFIG.levelMin     = clampNum(val('setMin'),     1, 600, CONFIG.levelMin);
+  CONFIG.rebuy        = clampNum(val('setRebuy'),   0, 9999, 0);
+  CONFIG.buyInTickets = clampNum(val('setBuyin'),   0, 999, 0);
+  // 动态奖励（reward / share 由分段按钮直接写入，这里只做兜底校验）
+  const dyn = dynCfg();
+  dyn.enabled = !!$('dynOn').checked;
+  dyn.reward = DYN_REWARDS.indexOf(dyn.reward) >= 0 ? dyn.reward : 'pool';
+  dyn.mode = DYN_MODES.indexOf(val('dynMode')) >= 0 ? val('dynMode') : 'players';
+  dyn.pct = clampNum(val('dynPct'), 1, 300, 100);
+  dyn.fund = clampNum(val('dynFund'), 0, 999999, 0);
+  dyn.decay = clampNum(val('dynDecay'), 0, 95, 45);
+  dyn.minTicket = clampNum(val('dynMin'), 1, 10, 1);
+  dyn.tiers = (dyn.tiers||[]).filter(t=>Number(t.at)>0)
+    .map(t=>({ at: Math.max(1, parseInt(t.at)||1), ranks: Math.max(1, Math.min(30, parseInt(t.ranks)||1)) }))
+    .sort((a,b)=>(Number(a.at)||0)-(Number(b.at)||0));
+  if(!dyn.tiers.length){
+    dyn.tiers = JSON.parse(JSON.stringify(DEFAULTS.dynamic.tiers));
+  }
+  dyn.split = (dyn.split||[]).filter(s=>s).map(s=>({
+    pct: Math.max(0, Math.min(100, Math.round((Number(s.pct)||0)*10)/10)),
+    pts: Math.max(0, parseInt(s.pts)||0),
+  }));
+  if(!dyn.split.length) dyn.split = JSON.parse(JSON.stringify(DEFAULTS.dynamic.split));
+  // 查表：列数归一、每行补足列数、去空档、按门槛升序（预览/计算都按这张表）
+  const T = dyn.table;
+  T.cols = intOr(T.cols, 1, 12);
+  T.rows = (T.rows || []).filter(x=> x && Number(x.at) > 0).map(x=>({
+    at: intOr(x.at, 1, 99999),
+    tk: Array.from({ length: T.cols }, (_, i)=> intOr((x.tk || [])[i], 0, 9999)),
+  })).sort((a, b)=> a.at - b.at);
+  if(!T.rows.length) T.rows = JSON.parse(JSON.stringify(DEFAULTS.dynamic.table.rows));
+  T.pct = Array.from({ length: T.cols }, (_, i)=> intOr((T.pct || [])[i], 0, 300));
+  dyn.v = DYN_V;
+  CONFIG.blinds.forEach(b=> b[3] = Math.max(1, b[3]||1));
+  if(CONFIG.alive > CONFIG.players) CONFIG.alive = CONFIG.players;
+  if(state.level >= CONFIG.blinds.length) state.level = CONFIG.blinds.length-1;
+  state.remaining = Math.min(state.remaining, levelDuration());
+  refresh(); renderLevel(); renderTimer();
+  saveAll(); closeSettings(); showControls();
+};
+$('btnReset').onclick = ()=>{ resetMatch(); showControls(); };
+$('btnDefaults').onclick = ()=>{
+  Object.assign(CONFIG, JSON.parse(JSON.stringify(DEFAULTS)));
+  clearStorage();
+  soundOn = CONFIG.sound !== false; updateSoundBtn();
+  resetMatch();
+  openSettings();
+};
+
+/* ---------- 结束比赛 → 颁奖 ---------- */
+/* 结束比赛需二次确认：首次点击进入「待确认」3.5 秒，再点才真正结束 */
+let finishArmed = false, finishTimer = null;
+function disarmFinish(){
+  clearTimeout(finishTimer);
+  finishArmed = false;
+  $('btnFinish').classList.remove('armed');
+  $('finishTxt').textContent = '结束比赛';
+}
+function armFinish(){
+  if(finishArmed){ disarmFinish(); finishRace(); return; }
+  finishArmed = true;
+  $('btnFinish').classList.add('armed');
+  $('finishTxt').textContent = '再点一次确认';
+  clearTimeout(finishTimer);
+  finishTimer = setTimeout(disarmFinish, 3500);
+}
+
+function finishRace(){
+  state.paused = true; state.finished = true; state.remaining = 0;
+  renderTimer(); saveAll();          // 00:00 / 100% / 结束文案 / 告警条收起 全部由 renderTimer 统一输出
+  document.body.classList.add('finished');
+  renderPodium();
+  showFinale();
+}
+
+function renderPodium(){
+  const wrap = $('podium'); wrap.innerHTML = '';
+  const prizes = prizesOf(dynPlan());          // 一次算完，名次与合计门票共用
+  const groups = groupPrizes(prizes);
+  let list = groups.filter(g=>g.top).sort((a,b)=>a.top-b.top);
+  if(list.length < 3){
+    const used = new Set(list.map(g=>g.rank));
+    groups.filter(g=>!g.entry && !g.top && !used.has(g.rank))
+      .forEach(g=>{ if(list.length<3) list.push(Object.assign({}, g, {top:list.length+1})); });
+  }
+  if(!list.length) list = groups.filter(g=>!g.entry).slice(0,3);
+  list.slice(0,3).forEach(g=>{
+    const place = Math.min(3, g.top||1);
+    const el = document.createElement('div');
+    el.className = 'podium-item p'+place;
+    const extra = g.names.slice(1).join(' · ');
+    el.innerHTML = `
+      ${place===1 ? CROWN_SVG : ''}
+      <div class="who">${esc(g.names[0] || ('第'+g.rank+'名'))}${extra?' · '+esc(extra):''}</div>
+      <div class="gain">
+        <span class="tk">${g.tickets}</span><span class="u">门票</span>
+        <span class="pt">${g.points}</span><span class="u">积分</span>
+      </div>
+      <div class="podium-block">${place}</div>`;
+    wrap.appendChild(el);
+  });
+  const total = prizes.reduce((a,p)=>a+(p.tickets||0),0);
+  $('finSub').textContent = `${CONFIG.players} 位选手 · 共发出 ${total} 张门票`;
+}
+
+function showFinale(){
+  $('finale').classList.add('show');
+  $('modalMask').classList.remove('show');
+  // 颁奖层在画布内（层级低于视口级控制台），必须强制收起控制台，否则会浮在颁奖页上方
+  clearTimeout(hideTimer); hideTimer = null;
+  ctrlbar.classList.remove('show');
+  hint.classList.add('hide');
+  document.body.classList.remove('bar-pinned');
+  document.body.classList.add('show-cursor');
+  startFx();
+  sfxFinish();
+  setTimeout(()=>announce('比赛结束，感谢各位选手，恭喜获奖者'), 900);
+}
+function closeFinale(){
+  $('finale').classList.remove('show');
+  stopFx();
+  document.body.classList.remove('finished');
+  showControls();
+}
+
+/* ---- 粒子特效 ---- */
+const fxCanvas = $('fxCanvas');
+const fx = { ctx:null, parts:[], raf:null, running:false, t0:0, emit:0 };
+const FX_COLORS = ['#d9b872','#f7e5b8','#6fd8ea','#a496ff','#57d9a3','#ffffff'];
+/* 特效画布在 #stage 内，坐标系固定为设计稿 1920×1080（缩放由画布整体完成） */
+const FXW = 1920, FXH = 1080;
+function fxResize(){
+  const dpr = Math.min(2, window.devicePixelRatio||1);
+  fxCanvas.width = FXW*dpr; fxCanvas.height = FXH*dpr;
+  fx.ctx = fxCanvas.getContext('2d');
+  fx.ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+function fxConfetti(n){
+  for(let i=0;i<n;i++){
+    fx.parts.push({
+      kind:'c', x:Math.random()*FXW, y:-30-Math.random()*FXH*.7,
+      vx:(Math.random()-.5)*1.4, vy:1.6+Math.random()*2.8,
+      w:4+Math.random()*6, h:7+Math.random()*9, rot:Math.random()*Math.PI*2, vr:(Math.random()-.5)*.22,
+      c:FX_COLORS[(Math.random()*FX_COLORS.length)|0], a:1
+    });
+  }
+}
+function fxSpark(x,y,n){
+  n = n||46;
+  for(let i=0;i<n;i++){
+    const ang = Math.random()*Math.PI*2, sp = 1.8+Math.random()*5.4;
+    fx.parts.push({kind:'s', x:x, y:y, vx:Math.cos(ang)*sp, vy:Math.sin(ang)*sp-1.2,
+      r:1.2+Math.random()*2.2, c:FX_COLORS[(Math.random()*FX_COLORS.length)|0], a:1, decay:.012+Math.random()*.016});
+  }
+}
+/* 领奖台在画布内的坐标（不受缩放影响） */
+function podiumPoint(rx, ry){
+  const r = $('podium').getBoundingClientRect();
+  const sr = _stageEl.getBoundingClientRect();
+  const z = (sr.width / STAGE_W) || 1;
+  if(!r.width) return [960, 432];
+  return [(r.left - sr.left)/z + (r.width/z)*rx, (r.top - sr.top)/z + (r.height/z)*ry];
+}
+function startFx(){
+  fxResize();
+  fx.parts = []; fx.running = true; fx.t0 = performance.now(); fx.emit = 0;
+  fxConfetti(190);
+  [300,950,1700,2600].forEach((d,i)=>{
+    setTimeout(()=>{
+      if(!fx.running) return;
+      const [cx, cy] = podiumPoint(i%2 ? 0.28 : 0.72, 0.12);
+      fxSpark(cx, cy);
+    }, d);
+  });
+  fxLoop(performance.now());
+}
+function stopFx(){
+  fx.running = false;
+  if(fx.raf) cancelAnimationFrame(fx.raf);
+  fx.raf = null; fx.parts = [];
+  if(fx.ctx) fx.ctx.clearRect(0,0,FXW,FXH);
+}
+function fxLoop(now){
+  if(!fx.running) return;
+  const W = FXW, H = FXH, ctx = fx.ctx;
+  ctx.clearRect(0,0,W,H);
+  if(now-fx.t0 < 6000 && (now-fx.emit) > 150){ fx.emit = now; fxConfetti(10); }
+  for(let i=0;i<fx.parts.length;i++){
+    const p = fx.parts[i];
+    if(p.kind==='c'){
+      p.x+=p.vx; p.y+=p.vy; p.vy+=.012; p.rot+=p.vr; p.vx*=.997;
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot);
+      ctx.globalAlpha = Math.max(0, Math.min(1,(H-p.y)/180));
+      ctx.fillStyle = p.c;
+      ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h*Math.abs(Math.cos(p.rot*0.6))+1.5);
+      ctx.restore();
+    } else {
+      p.x+=p.vx; p.y+=p.vy; p.vy+=.05; p.vx*=.985; p.vy*=.99; p.a-=p.decay;
+      if(p.a<=0) continue;
+      ctx.globalAlpha = Math.max(0,p.a);
+      ctx.fillStyle = p.c; ctx.shadowColor = p.c; ctx.shadowBlur = 10;
+      ctx.beginPath(); ctx.arc(p.x,p.y,Math.max(.6,p.r*p.a),0,Math.PI*2); ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  }
+  ctx.globalAlpha = 1;
+  fx.parts = fx.parts.filter(p=> p.a>0 && p.y<H+80 && p.x>-80 && p.x<W+80);
+  if(fx.parts.length===0 && now-fx.t0>6500){ fx.running = false; return; }
+  fx.raf = requestAnimationFrame(fxLoop);
+}
+
+$('btnFinish').onclick = e=>{ e.stopPropagation(); showControls(); armFinish(); };
+['finBack','finClose'].forEach(id=> $(id).onclick = e=>{ e.stopPropagation(); closeFinale(); });
+$('finRestart').onclick = e=>{
+  e.stopPropagation();
+  resetMatch();
+  closeFinale();
+};
+
+/* ---------- 多配色主题（设置内可选） ---------- */
+const THEMES = [
+  {id:'mono',    name:'玄黑经典',  chip:'#f1f2f5'},
+  {id:'gold',    name:'黑金豪赌',  chip:'#e4c184'},
+  {id:'jade',    name:'翡翠绿桌',  chip:'#62cf9f'},
+  {id:'sapphire',name:'湛蓝竞技',  chip:'#6fc2ff'},
+  {id:'ruby',    name:'绯红王冠',  chip:'#ef7c86'},
+  {id:'violet',  name:'皇家紫晶',  chip:'#b98cf0'}
+];
+const THEME_KEY = 'dp_theme';
+let CURR_THEME = 'mono';
+function applyTheme(id){
+  CURR_THEME = THEMES.some(t=>t.id===id) ? id : 'mono';
+  if(CURR_THEME==='mono') document.body.removeAttribute('data-theme');
+  else document.body.setAttribute('data-theme', CURR_THEME);
+  try{ localStorage.setItem(THEME_KEY, CURR_THEME); }catch(e){}
+  document.querySelectorAll('.swatch').forEach(s=> s.classList.toggle('sel', s.dataset.t===CURR_THEME));
+}
+function renderThemeOpts(){
+  const wrap = $('themeOpts'); if(!wrap) return;
+  wrap.innerHTML='';
+  THEMES.forEach(t=>{
+    const b=document.createElement('div'); b.className='swatch'; b.dataset.t=t.id;
+    b.innerHTML=`<span class="sw-chip" style="color:${t.chip}"></span><span class="sw-name">${t.name}</span>`;
+    b.onclick=()=> applyTheme(t.id);
+    wrap.appendChild(b);
+  });
+  applyTheme(CURR_THEME);
+}
+function initTheme(){
+  try{ CURR_THEME = localStorage.getItem(THEME_KEY) || 'mono'; }catch(e){}
+  renderThemeOpts();
+}
+
+/* ---------- 启动 ---------- */
+initTheme();
+loadAll();
+soundOn = CONFIG.sound !== false;
+refresh(); renderLevel(); renderTimer(); updateSoundBtn(); tickClock();
+fitBlinds();
+window.addEventListener('load', ()=>{ fitBlinds(); });
+if(document.fonts && document.fonts.ready) document.fonts.ready.then(fitBlinds);
+if(state.finished){
+  document.body.classList.add('finished');
+  renderPodium();
+  $('finale').classList.add('show');
+}
+/* 一个 1 秒节拍同时驱动时钟与倒计时（少一个定时器 = 少一次唤醒 / 少一次重排机会） */
+setInterval(()=>{ tickClock(); tick(); }, 1000);
+setInterval(saveAll, 5000);
+window.addEventListener('beforeunload', saveAll);
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden) saveAll(); });
+setTimeout(()=>hint.classList.add('hide'), 6000);
+
+/* ---- 自适应：整块大屏作为一个整体，按 min(屏宽/1920, 屏高/1080) 等比缩放居中 ----
+   双模式，绝不白屏：
+   A) zoom —— 文字按最终像素重绘，最清晰（首选）
+   B) transform:scale —— 老版微信 X5 / 老 Safari 不认 zoom 时自动降级
+   探针：套用后立刻量 stage 实际渲染尺寸，与 1920*r 对不上（或量到 0）就永久切到 B。
+   另外支持 ?compat=1 手动强制 B 模式自救。 */
+const STAGE_W = 1920, STAGE_H = 1080;
+const _stageEl = document.getElementById('stage');
+let _modeTF = /(\?|&)compat=1/.test(location.search);   // 强制兼容模式
+let _lastR = 0;
+
+function _viewport(){
+  const vv = window.visualViewport;
+  let vw = Math.round((vv && vv.width)  || window.innerWidth  || document.documentElement.clientWidth  || 0);
+  let vh = Math.round((vv && vv.height) || window.innerHeight || document.documentElement.clientHeight || 0);
+  // 个别手机首帧拿到 0，退化到屏幕尺寸，避免"整屏不显示"
+  if(!vw) vw = (screen && screen.width)  || 360;
+  if(!vh) vh = (screen && screen.height) || 640;
+  return [vw, vh];
+}
+
+/* B 模式：绝对定位 + translate 居中 + scale 缩放（旧版已验证可用） */
+function _applyTF(r){
+  const st = _stageEl;
+  document.body.classList.add('scale-tf');
+  st.style.zoom = '1';
+  st.style.left = '50%';
+  st.style.top = '50%';
+  st.style.transform = 'translate(-50%,-50%) scale(' + r.toFixed(5) + ')';
+}
+
+/* A 模式：zoom 缩放，位置交给 #vp 的 grid 居中 */
+function _applyZoom(r){
+  const st = _stageEl;
+  document.body.classList.remove('scale-tf');
+  st.style.left = ''; st.style.top = '';
+  st.style.transform = 'none';
+  st.style.zoom = r.toFixed(5);
+}
+
+/* 探针：确认 zoom 真的按预期改变了渲染尺寸，并且确实居中了 */
+function _zoomWorks(r, vw, vh){
+  try{
+    const b = _stageEl.getBoundingClientRect();
+    if(!b || !(b.width > 2) || !(b.height > 2)) return false;
+    const want = STAGE_W * r;
+    if(Math.abs(b.width - want) > Math.max(6, want * 0.03)) return false;
+    if(vw && Math.abs(b.left - (vw - b.width) / 2) > 6) return false;
+    if(vh && Math.abs(b.top  - (vh - b.height) / 2) > 6) return false;
+    return true;
+  }catch(e){ return false; }
+}
+
+function fitBoard(){
+  const stage = _stageEl;
+  if(!stage) return;
+  const vp = _viewport();
+  const vw = vp[0], vh = vp[1];
+  if(!vw || !vh) return;
+  const r = Math.min(vw / STAGE_W, vh / STAGE_H);
+  if(!isFinite(r) || r <= 0) return;
+
+  if(_modeTF){ _applyTF(r); }
+  else{
+    try{
+      _applyZoom(r);
+      if(!_zoomWorks(r, vw, vh)) _modeTF = true;
+    }catch(e){ _modeTF = true; }
+    if(_modeTF) _applyTF(r);
+  }
+  if(Math.abs(r - _lastR) > 0.0004){ _lastR = r; fitBlinds(); _prizeRows = -1; }
+}
+
+/* 兜底巡检：首屏 3 秒内多次复查（个别手机首帧尺寸不准 / 旋转后失效） */
+function _watchdog(){
+  const check = ()=>{
+    try{
+      const vp = _viewport();
+      const b = _stageEl.getBoundingClientRect();
+      const bad = !b || b.width < 2 || b.height < 2 ||
+                  (!_modeTF && _lastR && !_zoomWorks(_lastR, vp[0], vp[1]));
+      if(bad){ _modeTF = true; fitBoard(); }
+    }catch(e){}
+  };
+  [60, 300, 800, 1600, 3000].forEach(t=>setTimeout(check, t));
+}
+
+(function(){
+  let raf = 0;
+  const schedule = ()=>{ if(!raf) raf = requestAnimationFrame(()=>{ raf = 0; fitBoard(); }); };
+  window.addEventListener('resize', schedule, {passive:true});
+  window.addEventListener('orientationchange', ()=>{ schedule(); setTimeout(fitBoard,120); setTimeout(fitBoard,420); });
+  window.addEventListener('pageshow', ()=>{ schedule(); setTimeout(fitBoard,200); });
+  if(window.visualViewport) visualViewport.addEventListener('resize', schedule, {passive:true});
+  document.addEventListener('DOMContentLoaded', schedule);
+  window.addEventListener('load', ()=>{ schedule(); setTimeout(fitBoard,200); });
+  schedule();
+  _watchdog();
+})();
+
+/* ---- 全屏平台适配：微信 / iOS 浏览器无法隐藏地址栏，给出可执行的引导 ---- */
+(function(){
+  const ua = navigator.userAgent;
+  const isWX  = /MicroMessenger/i.test(ua);                       // 微信内置浏览器：无法隐藏地址栏
+  const isIOS = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
+  if(window.navigator.standalone === true) return;                 // 已是主屏 App
+  let mounted = false;
+  try{ mounted = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches; }catch(e){}
+  if(mounted) return;
+  if(!isWX && !isIOS) return;
+
+  const n = document.createElement('div');
+  n.className = 'fs-prompt';
+  n.innerHTML = isWX
+    ? '<b>微信内无法全屏</b><span>点右上角 <i>···</i> ➜ <i>在浏览器打开</i>，再轻点屏幕即可全屏，<br/>不会再有地址栏。</span><button>知道了</button>'
+    : '<b>无边框全屏</b><span>iPhone 请先把本页<i>添加到主屏幕</i>，从主屏图标打开即全屏无地址栏。<br/>Safari：<i>分享 ➜ 添加到主屏幕</i></span><button>知道了</button>';
+  document.body.appendChild(n);
+  const btn = n.querySelector('button');
+  const kill = ()=> n.remove();
+  btn.onclick = kill;
+  setTimeout(kill, 15000);
+})();
+</script>
+
+<!-- 强制横屏：手机竖屏时覆盖提示旋转，横屏自动消失 -->
+<div class="rotate-hint">
+  <div class="rh-phone">📱 ⟳</div>
+  <div class="rh-title">请横屏使用</div>
+  <div class="rh-sub">本计分板为 16:9 大屏模式<br>旋转设备，或点击下方按钮全屏横屏观看</div>
+  <button class="rh-btn" id="rhEnter">全屏横屏观看</button>
+</div>
+</body>
+</html>
