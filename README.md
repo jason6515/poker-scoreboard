@@ -3,6 +3,8 @@
 单文件 HTML 赛事计分大屏：零依赖、零构建，双击即开，专为大屏投屏与手机横屏使用设计。
 
 - 在线访问（GitHub Pages）：https://jason6515.github.io/poker-scoreboard/
+- GitHub：https://github.com/jason6515/poker-scoreboard
+- Gitee 镜像：https://gitee.com/jasonzhong1996/poker-scoreboard
 - 单文件交付物：[`index.html`](./index.html)（与 [`poker-scoreboard.html`](./poker-scoreboard.html) 内容完全一致）
 
 ## 功能
@@ -36,7 +38,30 @@
 | --- | --- |
 | `index.html` | GitHub Pages 入口，与 `poker-scoreboard.html` 字节级一致 |
 | `poker-scoreboard.html` | 原始文件名交付物 |
+| `scripts/push-all.sh` | GitHub + Gitee 双推脚本（macOS / Linux / Git Bash） |
+| `scripts/push-all.bat` | Windows 入口，内部调用上面的 sh 脚本 |
 | `.gitignore` | 忽略本地验证脚本、截图与缓存目录 |
+| `.gitattributes` | 固定 `.sh` 为 LF、`.bat` 为 CRLF |
+
+## 双远端同步（GitHub + Gitee）
+
+远端 `all` 配了两个 `pushurl`，一次推送同时更新两边：
+
+```bash
+git push all            # 推送当前分支到 GitHub 与 Gitee
+git push all main       # 指定分支
+```
+
+新 clone 的仓库没有 `all` 远端（远端配置只存在本地），直接跑脚本即可幂等修复并推送：
+
+```bash
+bash scripts/push-all.sh          # Git Bash / macOS / Linux
+scripts\push-all.bat              # Windows 双击或命令行
+```
+
+脚本行为：重建 `origin`（GitHub）、`gitee`（Gitee）、`all`（双 pushurl），设置 `push.default=current`，执行 `git push all`，最后 `git fetch --all --prune` 刷新跟踪引用。
+
+> 注意：提交邮箱不要用 GitHub 的带编号隐私邮箱（如 `xxx@users.noreply.github.com`），Gitee 的隐私邮箱钩子会拒绝推送；本仓库统一使用 `jason@users.noreply.github.com`。
 
 ## 技术说明
 
